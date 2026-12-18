@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Паштет Н 360°</title>
+<meta name="claude:search" content="Интерактивный 3D-концепт упаковки: прямоугольный пластиковый лоток с оформлением вымышленного мясного паштета, который можно вращать на 360 градусов. Можно смотреть с разных сторон, снять плёнку, заменить оформление своей картинкой и скачать шаблоны развёртки. Ниже — калькулятор: сколько лотков помещается в короб и на паллету, со схемой укладки и данными для технолога. Похоже на просмотрщик упаковки или 3D-макет для презентации клиенту.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f3ef,#15171a);--panel:light-dark(#ffffff,#1e2125);--ink:light-dark(#1d2320,#ecebe6);--sub:light-dark(#5d635f,#a9ada8);--line:light-dark(#dcdcd5,#33373c);--acc:#23463a;--gold:#c9952f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Arial,Helvetica,sans-serif;overflow-x:clip}
+button,label.btn{font:inherit;font-size:15px;min-height:44px;padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button:hover,label.btn:hover{border-color:var(--acc)}
+button:focus-visible,label.btn:focus-within,canvas:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:24px max(4vw,16px) 8px;max-width:1280px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;margin:0 0 8px;letter-spacing:-.02em}
+header p{margin:0;color:var(--sub);max-width:70ch}
+main{max-width:1280px;margin:0 auto;padding:8px max(4vw,16px) 32px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.view{position:relative;aspect-ratio:16/10;background:radial-gradient(ellipse 46% 9% at 50% 84%,light-dark(#00000026,#00000080),transparent 70%)}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.drop{position:absolute;inset:12px;border:3px dashed var(--gold);border-radius:16px;display:none;place-items:center;font-size:20px;background:light-dark(#ffffffcc,#000000aa)}
+.view.over .drop{display:grid}
+#status{position:absolute;left:16px;bottom:12px;color:var(--sub);font-size:14px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+.ctrl .sep{flex:1}
+</style>
+<header>
+<a id="back" href="index.html" hidden style="display:inline-block;margin-bottom:8px;color:var(--sub)">← Ассистент</a>
+<h1>Паштет «Н» в лотке 120 × 85 мм</h1>
+<p>3D-концепт упаковки по замерам образца: верх 120 × 85, дно 100 × 70, высота 70 мм. Покрутите лоток мышью или пальцем. Бренд и оформление вымышленные — это демонстрационный концепт.</p>
+</header>
+<main>
+<section class="stage" aria-label="3D-просмотр лотка">
+ <div class="view" id="view">
+  <canvas id="cv" tabindex="0" aria-label="Лоток с оформлением паштета, можно вращать"></canvas>
+  <div class="drop">Отпустите картинку — она ляжет на лоток</div>
+  <div id="status">Загружаем 3D…</div>
+ </div>
+ <div class="ctrl">
+  <button id="auto" aria-pressed="true">Пауза</button>
+  <button data-v="front">Спереди</button>
+  <button data-v="side">Сбоку</button>
+  <button data-v="back">Сзади</button>
+  <button data-v="top">Сверху</button>
+  <button id="lidBtn" aria-pressed="false">Снять плёнку</button>
+  <span class="sep"></span>
+  <button id="shot">Сохранить ракурс PNG</button>
+ </div>
+</section>
+<style>
+aside{display:grid;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px}
+.card h2{font-size:19px;margin:0 0 10px;line-height:1.2}
+.card p,.card li{font-size:15px;color:var(--sub)}
+.card ol{padding-left:20px;margin:0}
+.card li{margin:0 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+small{display:block;color:var(--sub);font-size:13px;margin-top:8px}
+</style>
+<aside>
+ <div class="card">
+  <h2>Своё оформление за три шага</h2>
+  <ol>
+   <li>Скачайте шаблон развёртки и дайте его ChatGPT: «Нарисуй оформление паштета бренда … строго по этому шаблону, фронт — в центре».</li>
+   <li>Перетащите полученную картинку на лоток или загрузите кнопкой ниже.</li>
+   <li>Покрутите лоток и сохраните удачный ракурс для письма клиенту.</li>
+  </ol>
+  <div class="row">
+   <label class="btn" for="fWrap">Развёртка стенок<input type="file" id="fWrap" accept="image/*"></label>
+   <label class="btn" for="fLid">Плёнка-крышка<input type="file" id="fLid" accept="image/*"></label>
+  </div>
+  <div class="row">
+   <button id="tWrap">Шаблон развёртки</button>
+   <button id="tLid">Шаблон крышки</button>
+   <button id="reset">Вернуть пример</button>
+  </div>
+  <small>Развёртка — вытянутая картинка примерно 5 : 1, крышка — примерно 1,4 : 1. При перетаскивании страница сама понимает, что есть что.</small>
+ </div>
+ <div class="card">
+  <h2>Что это и чего это не заменяет</h2>
+  <p>Форма построена по замерам образца, это не производственный чертёж. Оформление на этикетке нужно для первого разговора с клиентом, а не для печати.</p>
+  <p>Просмотр собран на основе заготовки коллеги — 3D-стакана «Greek».</p>
+ </div>
+</aside>
+</main>
+<style>
+.calc{max-width:1280px;margin:0 auto;padding:0 max(4vw,16px) 40px}
+.calc h2{font-size:clamp(24px,3vw,34px);line-height:1.1;margin:8px 0 6px}
+.calc>p{color:var(--sub);margin:0 0 16px;max-width:75ch}
+.cgrid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px}
+@media(max-width:900px){.cgrid{grid-template-columns:minmax(0,1fr)}}
+fieldset{border:1px solid var(--line);border-radius:16px;padding:12px 16px 16px;margin:0 0 12px;background:var(--panel)}
+legend{font-weight:700;padding:0 6px}
+.f{display:grid;grid-template-columns:1fr 96px;gap:8px;align-items:center;margin-top:8px;font-size:15px}
+.f input,.f select{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+.f select{grid-column:1/-1}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.res div{background:var(--acc);color:#fff;border-radius:16px;padding:14px 16px}
+.res b{display:block;font-size:clamp(28px,3.4vw,40px);line-height:1.05}
+.res span{font-size:14px;opacity:.9}
+.pics{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.pics figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px}
+.pics figcaption{font-size:14px;color:var(--sub);margin-bottom:6px}
+.pics svg{width:100%;height:auto;display:block}
+.tech{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.tech h3{margin:0 0 8px;font-size:18px}
+.tech table{width:100%;border-collapse:collapse;font-size:15px}
+.tech td{padding:6px 0;border-top:1px solid var(--line)}
+.tech td:last-child{text-align:right;font-weight:700}
+</style>
+<section class="calc" aria-labelledby="calcT">
+ <h2 id="calcT">Сколько лотков в коробе и на паллете</h2>
+ <p>Расчёт для технолога и директора по производству. Меняйте цифры — результат и схема укладки пересчитываются сразу. Шаг вложения и короб в примере условные: точные значения дают конструкторы.</p>
+ <div class="cgrid">
+  <div>
+   <fieldset><legend>Лоток, мм</legend>
+    <label class="f">Длина по бортику<input id="tL" type="number" value="120"></label>
+    <label class="f">Ширина по бортику<input id="tW" type="number" value="85"></label>
+    <label class="f">Высота<input id="tH" type="number" value="70"></label>
+    <label class="f">Шаг вложения пустых<input id="tP" type="number" value="9"></label>
+    <label class="f"><select id="mode"><option value="empty">Пустые лотки в стопках — отгрузка клиенту</option><option value="full">Запаянные с продуктом — отгрузка в магазин</option></select></label>
+   </fieldset>
+   <fieldset><legend>Короб, внутренние размеры, мм</legend>
+    <label class="f">Длина<input id="bL" type="number" value="580"></label>
+    <label class="f">Ширина<input id="bW" type="number" value="380"></label>
+    <label class="f">Высота<input id="bH" type="number" value="400"></label>
+    <label class="f">Толщина картона<input id="bT" type="number" value="5"></label>
+   </fieldset>
+   <fieldset><legend>Паллета, мм</legend>
+    <label class="f">Длина<input id="pL" type="number" value="1200"></label>
+    <label class="f">Ширина<input id="pW" type="number" value="800"></label>
+    <label class="f">Высота поддона<input id="pB" type="number" value="144"></label>
+    <label class="f">Макс. высота с грузом<input id="pH" type="number" value="1800"></label>
+   </fieldset>
+  </div>
+  <div>
+   <div class="res" id="res"></div>
+   <div class="pics">
+    <figure><figcaption id="capBox">Короб, вид сверху</figcaption><svg id="svgBox" role="img" aria-label="Укладка лотков в коробе"></svg></figure>
+    <figure><figcaption id="capPal">Паллета, вид сверху</figcaption><svg id="svgPal" role="img" aria-label="Укладка коробов на паллете"></svg></figure>
+   </div>
+   <div class="tech"><h3>Для технолога</h3><table id="techT"></table>
+   <small>Объём посчитан по 3D-модели и приблизителен. Точный объём, материал, зона запайки и режимы — по данным конструкторов.</small></div>
+  </div>
+ </div>
+</section>
+<script>
+{
+'use strict';
+// ---------- размеры лотка, мм ----------
+const S=0.016, H=66, FL=68.5, LID=68.75;
+const BOT={w:100,d:70,r:11}, TOP={w:113,d:78,r:13}, RIM_IN={w:110,d:75,r:11.5}, RIM_OUT={w:120,d:85,r:16}, IN_BOT={w:97,d:67,r:9.5};
+const Y0=-(LID/2); // центрируем по высоте
+
+// Контур скруглённого прямоугольника. Один и тот же порядок точек для любых размеров:
+// зад(центр) → левый-задний угол → левый бок → левый-передний → фронт → правый-передний → правый бок → правый-задний → зад(центр).
+const SEG=[['s',6],['a',10],['s',14],['a',10],['s',20],['a',10],['s',14],['a',10],['s',6]];
+function outline(o){
+ const w=o.w/2,d=o.d/2,r=o.r,pts=[];
+ const segs=[
+  t=>[-(w-r)*t,-d],
+  t=>{const a=(-90-90*t)*Math.PI/180;return[-(w-r)+r*Math.cos(a),-(d-r)+r*Math.sin(a)]},
+  t=>[-w,-(d-r)+2*(d-r)*t],
+  t=>{const a=(180-90*t)*Math.PI/180;return[-(w-r)+r*Math.cos(a),(d-r)+r*Math.sin(a)]},
+  t=>[-(w-r)+2*(w-r)*t,d],
+  t=>{const a=(90-90*t)*Math.PI/180;return[(w-r)+r*Math.cos(a),(d-r)+r*Math.sin(a)]},
+  t=>[w,(d-r)-2*(d-r)*t],
+  t=>{const a=(0-90*t)*Math.PI/180;return[(w-r)+r*Math.cos(a),-(d-r)+r*Math.sin(a)]},
+  t=>[(w-r)*(1-t),-d]
+ ];
+ segs.forEach((f,i)=>{const n=SEG[i][1],last=i===segs.length-1;for(let k=0;k<(last?n+1:n);k++)pts.push(f(k/n));});
+ return pts;
+}
+const oBot=outline(BOT),oTop=outline(TOP),N=oBot.length;
+// u по длине среднего контура
+const mid=oBot.map((p,i)=>[(p[0]+oTop[i][0])/2,(p[1]+oTop[i][1])/2]);
+const cum=[0];for(let i=1;i<N;i++)cum.push(cum[i-1]+Math.hypot(mid[i][0]-mid[i-1][0],mid[i][1]-mid[i-1][1]));
+const PER=cum[N-1],U=cum.map(c=>c/PER);
+// границы сегментов в u (для шаблона и рисунка)
+const segStart=[];{let k=0;SEG.forEach((s,i)=>{segStart.push(U[k]);k+=s[1];});segStart.push(1);}
+const PANEL={back1:[0,segStart[1]],left:[segStart[2],segStart[3]],front:[segStart[4],segStart[5]],right:[segStart[6],segStart[7]],back2:[segStart[8],1]};
+
+// ---------- сборка сеток ----------
+const parts=[];
+function part(mat,lidOnly){const p={mat,lid:!!lidOnly,pos:[],nor:[],uv:[],idx:[]};parts.push(p);return p;}
+const v3=(x,y,z)=>[x*S,(y+Y0)*S,z*S];
+const norm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]};
+const cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+function wall(p,A,ya,B,yb,inward,uvFn){
+ const base=p.pos.length/3;
+ for(let i=0;i<N;i++){
+  const j=Math.min(i+1,N-1),k=Math.max(i-1,0);
+  const t=[mid[j][0]-mid[k][0],0,mid[j][1]-mid[k][1]];
+  const D=[B[i][0]-A[i][0],yb-ya,B[i][1]-A[i][1]];
+  let n=norm(cr(t,D));if(inward)n=n.map(x=>-x);
+  for(const [P,y] of [[A[i],ya],[B[i],yb]]){p.pos.push(...v3(P[0],y,P[1]));p.nor.push(...n);p.uv.push(...uvFn(i,y));}
+ }
+ for(let i=0;i<N-1;i++){const a=base+i*2;p.idx.push(a,a+1,a+2,a+1,a+3,a+2);}
+}
+function cap(p,O,y,up,uvFn,extra){
+ const base=p.pos.length/3,n=[0,up?1:-1,0];
+ p.pos.push(...v3(0,y,0));p.nor.push(...n);p.uv.push(...uvFn(0,0));
+ O.forEach(q=>{p.pos.push(...v3(q[0],y,q[1]));p.nor.push(...n);p.uv.push(...uvFn(q[0],q[1]));});
+ for(let i=1;i<O.length;i++)p.idx.push(base,base+i,base+i+1);
+}
+const label=part('label'),plastic=part('plastic'),inside=part('inside'),lid=part('lid',true);
+// внешняя стенка с этикеткой
+wall(label,oBot,0,oTop,H,false,(i,y)=>[U[i],(H-y)/H]);
+// дно
+cap(plastic,outline(BOT),0,false,()=>[0,0]);
+// борт: низ, кромка, верх
+const oRo=outline(RIM_OUT),oRi=outline(RIM_IN),oIb=outline(IN_BOT);
+wall(plastic,oTop,H,oRo,H,true,()=>[0,0]);
+wall(plastic,oRo,H,oRo,FL,false,()=>[0,0]);
+wall(plastic,oRi,FL,oRo,FL,true,()=>[0,0]);
+// внутренняя стенка и дно внутри
+wall(inside,oIb,1.5,oRi,FL,true,()=>[0,0]);
+cap(inside,oIb,1.5,true,()=>[0,0]);
+// плёнка с язычком на правом-переднем углу
+const lidUV=(x,z)=>[(x+60)/120,(z+42.5)/85];
+cap(lid,oRo,LID,true,lidUV);
+{const b=lid.pos.length/3,n=[0,1,0],T=[[47,42.5],[60,29.5],[66,40],[57,49]];
+ T.forEach(q=>{lid.pos.push(...v3(q[0],LID,q[1]));lid.nor.push(...n);lid.uv.push(...lidUV(Math.min(q[0],59.5),Math.min(q[1],42)));});
+ lid.idx.push(b,b+1,b+2,b,b+2,b+3);}
+
+// ---------- рисуем оформление (пример) ----------
+const GREEN='#23463a',GOLD='#c9952f',IVORY='#f6f0e4',PATE='#9b5b45';
+function logo(c,x,y,r){c.save();c.fillStyle=GREEN;c.beginPath();c.arc(x,y,r,0,7);c.fill();c.lineWidth=r*.09;c.strokeStyle=GOLD;c.beginPath();c.arc(x,y,r*.86,0,7);c.stroke();
+ c.fillStyle='#fff';c.font=`700 ${r*1.15}px Georgia,"DejaVu Serif",serif`;c.textAlign='center';c.textBaseline='middle';c.fillText('Н',x,y+r*.06);c.restore();}
+function pateArt(c,x,y,s){// ломтик хлеба с паштетом, зелень и перец
+ c.save();c.translate(x,y);c.scale(s,s);
+ c.fillStyle='#00000022';c.beginPath();c.ellipse(10,150,250,34,0,0,7);c.fill();
+ c.fillStyle='#d8a866';c.beginPath();c.moveTo(-230,120);c.bezierCurveTo(-250,-40,-200,-130,-60,-140);c.bezierCurveTo(40,-200,200,-150,230,-40);c.bezierCurveTo(260,40,240,110,220,130);c.closePath();c.fill();
+ c.fillStyle='#efd3a2';c.beginPath();c.moveTo(-205,110);c.bezierCurveTo(-220,-30,-180,-105,-60,-115);c.bezierCurveTo(40,-170,180,-130,205,-35);c.bezierCurveTo(230,35,215,95,200,112);c.closePath();c.fill();
+ const g=c.createLinearGradient(0,-120,0,110);g.addColorStop(0,'#b77a62');g.addColorStop(1,PATE);c.fillStyle=g;
+ c.beginPath();c.moveTo(-190,100);c.bezierCurveTo(-200,-10,-170,-80,-70,-92);c.bezierCurveTo(10,-140,160,-110,185,-30);c.bezierCurveTo(205,30,195,80,185,100);c.bezierCurveTo(60,88,-60,112,-190,100);c.fill();
+ c.strokeStyle='#ffffff55';c.lineWidth=9;c.lineCap='round';
+ [[-140,40,-40,10],[-60,-40,90,-60],[0,60,140,30]].forEach(a=>{c.beginPath();c.moveTo(a[0],a[1]);c.quadraticCurveTo((a[0]+a[2])/2,a[1]-30,a[2],a[3]);c.stroke();});
+ const leaf=(lx,ly,a,l)=>{c.save();c.translate(lx,ly);c.rotate(a);c.fillStyle='#3f7a3c';c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(l*.5,-l*.35,l,0);c.quadraticCurveTo(l*.5,l*.35,0,0);c.fill();c.restore();};
+ leaf(120,-70,-.6,90);leaf(120,-70,.2,80);leaf(120,-70,-1.3,70);
+ c.fillStyle='#2b1d16';[[-90,-20],[-30,30],[40,-30],[90,40],[-120,60]].forEach(p=>{c.beginPath();c.arc(p[0],p[1],9,0,7);c.fill();});
+ c.restore();}
+function drawWrap(W,Hh,guide){
+ const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const c=cv.getContext('2d');
+ const X=u=>u*W,Y=mm=>mm/H*Hh, top=Y(2.5), bandY=Y(46), bot=Y(63.5);
+ c.fillStyle='#fff';c.fillRect(0,0,W,Hh);
+ c.fillStyle=IVORY;c.fillRect(0,top,W,bot-top);
+ c.fillStyle=GREEN;c.fillRect(0,bandY,W,bot-bandY);
+ c.fillStyle=GOLD;c.fillRect(0,bandY-Y(.9),W,Y(.9));
+ if(guide){c.fillStyle='#e9e2d4';c.fillRect(0,top,W,bot-top);}
+ const fr=PANEL.front,fw=X(fr[1])-X(fr[0]),fx=X(fr[0]),cx=(a)=>X((a[0]+a[1])/2);
+ if(!guide){
+  // фронт
+  logo(c,fx+fw*.1,Y(12.5),Y(6.5));
+  c.fillStyle=GREEN;c.textBaseline='alphabetic';
+  c.font=`700 ${Y(3.6)}px Arial,Helvetica,sans-serif`;c.fillText('МЯСНАЯ ЛАВКА «Н»',fx+fw*.2,Y(14));
+  c.font=`700 ${Y(11)}px Georgia,"DejaVu Serif",serif`;c.fillText('Паштет',fx+fw*.03,Y(32));
+  c.font=`${Y(3.5)}px Arial,Helvetica,sans-serif`;c.fillStyle='#4b3a2f';c.fillText('мясной · нежный',fx+fw*.04,Y(38.5));c.fillText('со сливочным маслом',fx+fw*.04,Y(43));
+  pateArt(c,fx+fw*.86,Y(24),Hh/1100);
+  c.fillStyle='#fff';c.font=`700 ${Y(4.6)}px Arial,Helvetica,sans-serif`;
+  c.fillText('ГОТОВ К ПОДАЧЕ',fx+fw*.04,Y(53));
+  c.font=`${Y(4)}px Arial,Helvetica,sans-serif`;c.fillText('для бутербродов · для закусок',fx+fw*.04,Y(59.5));
+  c.textAlign='right';c.font=`700 ${Y(6)}px Arial,Helvetica,sans-serif`;c.fillText('300 г',fx+fw*.96,Y(58));c.textAlign='left';
+  // бока
+  for(const s of [PANEL.left,PANEL.right]){const x=cx(s);logo(c,x,Y(18),Y(9));c.fillStyle=GREEN;c.textAlign='center';
+   c.font=`700 ${Y(6.5)}px Georgia,"DejaVu Serif",serif`;c.fillText('Паштет',x,Y(38));c.fillStyle='#fff';c.font=`700 ${Y(4.2)}px Arial,Helvetica,sans-serif`;c.fillText('МЯСНОЙ',x,Y(56));c.textAlign='left';}
+  // зад: состав (условный) и место для штрихкода
+  const bx=X(PANEL.back2[0])+Y(4);c.fillStyle=GREEN;c.font=`700 ${Y(3.6)}px Arial,Helvetica,sans-serif`;c.fillText('Состав',bx,Y(10));
+  c.fillStyle='#b9ad9a';for(let i=0;i<6;i++)c.fillRect(bx,Y(13+i*4.2),Y(i%2?24:28),Y(1.4));
+  const ex=X(PANEL.back1[1])-Y(30);c.setLineDash([Y(1.2),Y(1)]);c.strokeStyle='#8c7f6c';c.lineWidth=Y(.4);c.strokeRect(ex,Y(10),Y(24),Y(16));c.setLineDash([]);
+  c.fillStyle='#8c7f6c';c.font=`${Y(2.6)}px Arial,Helvetica,sans-serif`;c.fillText('место для',ex+Y(3),Y(17));c.fillText('штрихкода',ex+Y(3),Y(21));
+  c.fillStyle='#fff';c.font=`${Y(3.2)}px Arial,Helvetica,sans-serif`;c.fillText('Демонстрационный концепт. Бренд вымышленный.',bx,Y(55));
+ }else{
+  c.strokeStyle='#c0392b';c.lineWidth=4;c.font=`700 ${Hh*.07}px Arial,Helvetica,sans-serif`;c.fillStyle='#7a6a55';c.textAlign='center';
+  const names={back1:'ЗАД',left:'ЛЕВЫЙ БОК',front:'ФРОНТ — главное здесь',right:'ПРАВЫЙ БОК',back2:'ЗАД'};
+  for(const k in PANEL){const s=PANEL[k];c.fillText(names[k],cx(s),Hh*.42);}
+  c.setLineDash([16,12]);[1,2,3,4,5,6,7,8].forEach(i=>{c.beginPath();c.moveTo(X(segStart[i]),top);c.lineTo(X(segStart[i]),bot);c.stroke();});c.setLineDash([]);
+  c.font=`${Hh*.045}px Arial,Helvetica,sans-serif`;c.fillText('Пунктир — начало и конец скругления угла: текст и лица на скругления не ставим. Белые полосы сверху и снизу не печатаются.',W/2,Hh*.62);
+  c.fillText(`Развёртка ${W} × ${Hh} px (≈ ${Math.round(PER)} × ${H} мм)`,W/2,Hh*.72);c.textAlign='left';
+ }
+ return cv;
+}
+function drawLid(W,Hh,guide){
+ const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const c=cv.getContext('2d');const k=W/120;
+ c.fillStyle=guide?'#e9e2d4':IVORY;c.fillRect(0,0,W,Hh);
+ c.strokeStyle=GREEN;c.lineWidth=k*2.2;const rr=(x,y,w,h,r)=>{c.beginPath();c.roundRect(x,y,w,h,r);};
+ rr(k*4,k*4,W-k*8,Hh-k*8,k*13);c.stroke();
+ if(guide){c.fillStyle='#7a6a55';c.font=`700 ${k*6}px Arial,Helvetica,sans-serif`;c.textAlign='center';c.fillText('КРЫШКА 120 × 85 мм',W/2,Hh/2);c.font=`${k*3.6}px Arial,Helvetica,sans-serif`;c.fillText('низ картинки — фронт лотка; правый нижний угол — язычок',W/2,Hh/2+k*8);return cv;}
+ logo(c,W/2,Hh*.36,k*13);c.fillStyle=GREEN;c.textAlign='center';c.textBaseline='alphabetic';
+ c.font=`700 ${k*11}px Georgia,"DejaVu Serif",serif`;c.fillText('Паштет',W/2,Hh*.69);
+ c.font=`${k*4}px Arial,Helvetica,sans-serif`;c.fillStyle='#4b3a2f';c.fillText('мясная лавка «Н» · концепт',W/2,Hh*.79);
+ c.fillStyle=GOLD;c.beginPath();c.moveTo(W-k*4,Hh-k*24);c.lineTo(W-k*4,Hh-k*4);c.lineTo(W-k*24,Hh-k*4);c.closePath();c.fill();
+ c.fillStyle='#fff';c.font=`700 ${k*3.2}px Arial,Helvetica,sans-serif`;c.save();c.translate(W-k*11,Hh-k*11);c.rotate(-Math.PI/4);c.fillText('открыть',0,k*1.2);c.restore();
+ return cv;
+}
+const WRAP_W=4096,WRAP_H=Math.round(WRAP_W*H/PER),LID_W=1440,LID_H=1020;
+
+// ---------- WebGL ----------
+const cv=document.getElementById('cv'),status=document.getElementById('status');
+const gl=cv.getContext('webgl',{antialias:true,alpha:true,preserveDrawingBuffer:true,premultipliedAlpha:false});
+if(!gl){status.textContent='В этом браузере недоступна 3D-графика. Откройте в Chrome, Edge или Firefox.';}
+else{
+const vs=`attribute vec3 aP;attribute vec3 aN;attribute vec2 aU;uniform mat4 uM,uV,uPr;varying vec3 vN,vP;varying vec2 vU;
+void main(){vec4 p=uM*vec4(aP,1.0);vP=p.xyz;vN=mat3(uM)*aN;vU=aU;gl_Position=uPr*uV*p;}`;
+const fs=`precision highp float;varying vec3 vN,vP;varying vec2 vU;uniform sampler2D uT;uniform bool uTx;uniform vec3 uC,uE;uniform float uG,uS;
+void main(){vec3 n=normalize(vN);vec3 v=normalize(uE-vP);if(dot(n,v)<0.0)n=-n;
+vec3 l1=normalize(vec3(-3.0,4.8,5.0)),l2=normalize(vec3(4.5,2.4,3.2)),l3=normalize(vec3(0.0,3.5,-4.0));
+vec3 b=uTx?texture2D(uT,vU).rgb:uC;vec3 lin=pow(b,vec3(2.2));
+float lt=0.36+0.46*max(dot(n,l1),0.0)+0.24*max(dot(n,l2),0.0)+0.14*max(dot(n,l3),0.0);
+float s=pow(max(dot(n,normalize(l1+v)),0.0),uS)*0.7+pow(max(dot(n,normalize(l2+v)),0.0),uS*1.4)*0.4;
+vec3 col=lin*lt+vec3(uG*s);gl_FragColor=vec4(pow(max(col,vec3(0.0)),vec3(1.0/2.2)),1.0);}`;
+const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));return o;};
+const prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,vs));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);gl.useProgram(prog);
+const L={};['aP','aN','aU'].forEach(k=>L[k]=gl.getAttribLocation(prog,k));['uM','uV','uPr','uT','uTx','uC','uE','uG','uS'].forEach(k=>L[k]=gl.getUniformLocation(prog,k));
+const buf=(a,k=gl.ARRAY_BUFFER)=>{const b=gl.createBuffer();gl.bindBuffer(k,b);gl.bufferData(k,k===gl.ARRAY_BUFFER?new Float32Array(a):new Uint16Array(a),gl.STATIC_DRAW);return b;};
+parts.forEach(p=>{p.bp=buf(p.pos);p.bn=buf(p.nor);p.bu=buf(p.uv);p.bi=buf(p.idx,gl.ELEMENT_ARRAY_BUFFER);});
+const tex={};
+function setTex(name,src){let t=tex[name];if(!t){t=tex[name]=gl.createTexture();}
+ gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
+ [[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]].forEach(a=>gl.texParameteri(gl.TEXTURE_2D,a[0],a[1]));dirty=true;}
+const COL={plastic:[.95,.95,.93],inside:[.9,.9,.88]};
+const MAT={label:[.10,40],lid:[.05,30],plastic:[.22,80],inside:[.08,50]};
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function lookAt(e,t){const z=norm([e[0]-t[0],e[1]-t[1],e[2]-t[2]]),x=norm(cr([0,1,0],z)),y=cr(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1]);}
+function persp(f,a,n,fa){const t=1/Math.tan(f/2),nf=1/(n-fa);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(fa+n)*nf,-1,0,0,2*fa*n*nf,0]);}
+function mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o;}
+function rot(y,p){const c=Math.cos(y),s=Math.sin(y),cp=Math.cos(p),sp=Math.sin(p);return mul(new Float32Array([1,0,0,0,0,cp,sp,0,0,-sp,cp,0,0,0,0,1]),new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]));}
+let yaw=-.55,pitch=.38,zoom=1,auto=!matchMedia('(prefers-reduced-motion: reduce)').matches,showLid=true,dirty=true,last=0;
+const autoBtn=document.getElementById('auto'),lidBtn=document.getElementById('lidBtn');
+function setAuto(a){auto=a;autoBtn.textContent=a?'Пауза':'Вращать';autoBtn.setAttribute('aria-pressed',String(a));}
+setAuto(auto);
+function draw(){
+ const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));
+ if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+ gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
+ const eye=[0,.35/zoom,5.6/zoom];
+ gl.uniformMatrix4fv(L.uM,false,rot(yaw,pitch));gl.uniformMatrix4fv(L.uV,false,lookAt(eye,[0,-.02,0]));gl.uniformMatrix4fv(L.uPr,false,persp(26*Math.PI/180,w/h,.1,60));gl.uniform3fv(L.uE,eye);
+ for(const p of parts){if(p.lid&&!showLid)continue;
+  for(const [a,b,n] of [['aP',p.bp,3],['aN',p.bn,3],['aU',p.bu,2]]){gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(L[a]);gl.vertexAttribPointer(L[a],n,gl.FLOAT,false,0,0);}
+  const t=tex[p.mat];gl.uniform1i(L.uTx,t?1:0);gl.uniform3fv(L.uC,COL[p.mat]||[1,1,1]);gl.uniform1f(L.uG,MAT[p.mat][0]);gl.uniform1f(L.uS,MAT[p.mat][1]);
+  if(t){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(L.uT,0);}
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,p.bi);gl.drawElements(gl.TRIANGLES,p.idx.length,gl.UNSIGNED_SHORT,0);}
+ dirty=false;
+}
+function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(auto&&!drag){yaw+=dt*.45;dirty=true;}if(dirty)draw();requestAnimationFrame(loop);}
+function sample(){setTex('label',drawWrap(WRAP_W,WRAP_H,false));setTex('lid',drawLid(LID_W,LID_H,false));}
+sample();status.textContent='';requestAnimationFrame(loop);
+new ResizeObserver(()=>{dirty=true;}).observe(cv);
+// управление
+let drag=null;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);setAuto(false);});
+cv.addEventListener('pointermove',e=>{if(!drag)return;yaw+=(e.clientX-drag.x)*.01;pitch=Math.max(-.4,Math.min(1.5,pitch+(e.clientY-drag.y)*.008));drag={x:e.clientX,y:e.clientY};dirty=true;});
+cv.addEventListener('pointerup',()=>{drag=null;});cv.addEventListener('pointercancel',()=>{drag=null;});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.7,Math.min(2.2,zoom*Math.exp(-e.deltaY*.001)));dirty=true;},{passive:false});
+cv.addEventListener('keydown',e=>{const k={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]}[e.key];if(k){e.preventDefault();setAuto(false);yaw+=k[0];pitch=Math.max(-.4,Math.min(1.5,pitch+k[1]));dirty=true;}});
+autoBtn.onclick=()=>setAuto(!auto);
+const VIEWS={front:[0,.18],side:[-Math.PI/2,.18],back:[Math.PI,.18],top:[0,1.45]};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{setAuto(false);[yaw,pitch]=VIEWS[b.dataset.v];zoom=1;dirty=true;});
+lidBtn.onclick=()=>{showLid=!showLid;lidBtn.setAttribute('aria-pressed',String(!showLid));lidBtn.textContent=showLid?'Снять плёнку':'Вернуть плёнку';dirty=true;};
+// сохранение файлов: в Claude — через downloads, в обычном браузере — ссылкой
+const dl=window.claude?.use?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
+async function save(name,canvas){
+ const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));
+ const d=await dl;
+ if(d){try{await d.save({filename:name,data:blob});}catch(e){if(e&&e.code!=='declined')status.textContent='Не удалось сохранить файл здесь. Откройте страницу в браузере.';}return;}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+document.getElementById('shot').onclick=()=>{draw();save('pashtet-N-rakurs.png',cv);};
+document.getElementById('tWrap').onclick=()=>save('shablon-razvertki.png',drawWrap(WRAP_W,WRAP_H,true));
+document.getElementById('tLid').onclick=()=>save('shablon-kryshki.png',drawLid(LID_W,LID_H,true));
+document.getElementById('reset').onclick=sample;
+// свои картинки
+async function useImage(file,kind){if(!file||!file.type.startsWith('image/'))return;
+ const im=await createImageBitmap(file);if(!kind)kind=im.width/im.height>2.2?'label':'lid';
+ const c=document.createElement('canvas'),big=kind==='label';c.width=big?WRAP_W:LID_W;c.height=big?WRAP_H:LID_H;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+ setTex(kind,c);status.textContent=big?'Развёртка заменена':'Крышка заменена';setTimeout(()=>status.textContent='',2500);}
+document.getElementById('fWrap').onchange=e=>useImage(e.target.files[0],'label');
+document.getElementById('fLid').onchange=e=>useImage(e.target.files[0],'lid');
+const view=document.getElementById('view');
+view.addEventListener('dragover',e=>{e.preventDefault();view.classList.add('over');});
+view.addEventListener('dragleave',()=>view.classList.remove('over'));
+view.addEventListener('drop',e=>{e.preventDefault();view.classList.remove('over');useImage(e.dataTransfer.files[0]);});
+window.__ready=true;
+}
+}
+</script>
+<script>
+{
+'use strict';
+if(new URLSearchParams(location.search).has('pwa'))document.getElementById('back').hidden=false;
+const $=id=>document.getElementById(id),num=id=>Math.max(0,parseFloat($(id).value)||0);
+const fmt=n=>n.toLocaleString('ru-RU');
+// сколько прямоугольников a×b помещается в A×B (лучшая из двух ориентаций, без смешанной раскладки)
+function fit(A,B,a,b){const o1=[Math.floor(A/a),Math.floor(B/b)],o2=[Math.floor(A/b),Math.floor(B/a)];
+ return o1[0]*o1[1]>=o2[0]*o2[1]?{n:o1[0]*o1[1],cols:o1[0],rows:o1[1],w:a,h:b}:{n:o2[0]*o2[1],cols:o2[0],rows:o2[1],w:b,h:a};}
+function plan(svg,A,B,f,fill,stroke,r){
+ const pad=6,k=Math.min(300/A,300/B),W=A*k+pad*2,H=B*k+pad*2;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ const ox=pad+(A-f.cols*f.w)*k/2,oy=pad+(B-f.rows*f.h)*k/2;let s=`<rect x="${pad}" y="${pad}" width="${A*k}" height="${B*k}" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/>`;
+ for(let i=0;i<f.cols;i++)for(let j=0;j<f.rows;j++)s+=`<rect x="${ox+i*f.w*k+1}" y="${oy+j*f.h*k+1}" width="${f.w*k-2}" height="${f.h*k-2}" rx="${r*k}" fill="${fill}" stroke="${stroke}" stroke-width="1"/>`;
+ svg.innerHTML=s;}
+// объём до края по внутренним размерам модели
+function rrArea(w,d,r){return w*d-(4-Math.PI)*r*r;}
+function volume(){const a=(t)=>rrArea(97+13*t,67+8*t,9.5+2*t);const h=67,n=40;let v=0;for(let i=0;i<n;i++){const t0=i/n,t1=(i+1)/n;v+=(a(t0)+4*a((t0+t1)/2)+a(t1))/6*(h/n);}return v/1000;}
+const V=volume();
+function calc(){
+ const L=num('tL'),W=num('tW'),H=num('tH'),P=num('tP'),full=$('mode').value==='full';
+ const bL=num('bL'),bW=num('bW'),bH=num('bH'),bT=num('bT'),pL=num('pL'),pW=num('pW'),pB=num('pB'),pH=num('pH');
+ const lay=fit(bL,bW,L,W);
+ let perStack=0,layers=0,inBox=0;
+ if(full){layers=H>0?Math.floor(bH/H):0;inBox=lay.n*layers;}
+ else{perStack=(H>0&&bH>=H&&P>0)?Math.floor((bH-H)/P)+1:0;inBox=lay.n*perStack;}
+ const oL=bL+2*bT,oW=bW+2*bT,oH=bH+2*bT,pf=fit(pL,pW,oL,oW),pLay=oH>0?Math.floor((pH-pB)/oH):0,boxes=pf.n*Math.max(0,pLay);
+ const items=[[fmt(inBox),'лотков в коробе'],[fmt(boxes),`коробов на паллете (${pf.n} × ${Math.max(0,pLay)} яр.)`],[fmt(inBox*boxes),'лотков на паллете']];
+ if(!full)items.splice(1,0,[fmt(perStack),'лотков в одной стопке']);
+ $('res').innerHTML=items.map(i=>`<div><b>${i[0]}</b><span>${i[1]}</span></div>`).join('');
+ $('capBox').textContent=`Короб сверху: ${lay.cols} × ${lay.rows} ${full?`лотков, ${layers} яр.`:'стопок'}`;
+ $('capPal').textContent=`Паллета сверху: ${pf.cols} × ${pf.rows} коробов в ярусе`;
+ plan($('svgBox'),bL,bW,lay,'#f6f0e4','#23463a',12);plan($('svgPal'),pL,pW,pf,'#d9b98a','#7a5a32',2);
+ $('techT').innerHTML=[['Верх по бортику','120 × 85 мм'],['Дно','100 × 70 мм'],['Высота','70 мм'],['Объём до края (по модели)','≈ '+Math.round(V/5)*5+' мл'],['Налив на 90 % объёма','≈ '+Math.round(V*.9/5)*5+' мл'],['Ширина бортика под запайку','≈ 5 мм (по фото)']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+}
+document.querySelectorAll('.calc input,.calc select').forEach(e=>e.addEventListener('input',calc));
+calc();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
