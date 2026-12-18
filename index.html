@@ -50,8 +50,18 @@ main{flex:1;overflow-y:auto;padding:16px max(12px,4vw)}
 .bub td,.bub th{border:1px solid var(--line);padding:4px 8px;font-size:14px}
 .bub p:first-child{margin-top:0}.bub p:last-child{margin-bottom:0}
 .fb{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
-.fb button,.acts button{min-height:36px;font-size:14px;padding:4px 12px;background:var(--acc2);border-color:transparent}
-.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.fb button,.acts button,.acts select{display:inline-flex;align-items:center;gap:6px;min-height:40px;font-size:14px;font-weight:500;padding:6px 14px;background:var(--panel);border:1px solid light-dark(#bdbdbd,#4a4c50);border-radius:10px;box-shadow:0 1px 2px #0000001f}
+.fb button:hover,.acts button:hover,.acts select:hover{border-color:var(--ink)}
+.fb button:active,.acts button:active{transform:translateY(1px);box-shadow:none}
+.acts button svg,.fb button svg{width:16px;height:16px;flex:none}
+.acts .pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.acts .pri:hover{border-color:#b3121f;background:#d31527}
+.acts select{appearance:none;-webkit-appearance:none;padding-right:30px;background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23777' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 11px center;cursor:pointer;max-width:100%}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.sigs{display:grid;gap:10px}
+.sig{border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:6px}
+.sig .h{display:flex;gap:8px}.sig .h input{flex:1}
+.sig textarea{min-height:96px}
 .meta{font-size:13px;color:var(--sub);margin-top:6px;padding-left:4px}
 .meta .fall{color:var(--warn)}
 .att{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
@@ -119,7 +129,7 @@ dialog::backdrop{background:#0008}
 #chk{font-size:14px}
 </style>
 <dialog id="set">
- <form class="dlg" method="dialog" id="setForm">
+ <form class="dlg" method="dialog" id="setForm" novalidate>
   <div class="dhead"><h2>Настройки</h2><button type="button" id="closeSet" aria-label="Закрыть без сохранения">✕</button></div>
   <p class="note">Ключи хранятся только в этом браузере на этом устройстве и уходят напрямую в Anthropic и OpenAI. Не открывайте приложение с ключами на чужих устройствах. Только учебные и открытые данные (категории 1–2).</p>
   <div class="two">
@@ -132,7 +142,7 @@ dialog::backdrop{background:#0008}
   </div>
   <div class="two">
    <label>Модель расшифровки голоса<input id="mS" type="text"></label>
-   <label>Максимум токенов в ответе<input id="mT" type="number" min="256" step="256"></label>
+   <label>Максимум токенов в ответе<input id="mT" type="number" min="256" step="1" inputmode="numeric"></label>
   </div>
   <div class="two">
    <label>Адрес отправки почты (Netlify)<input id="mailUrl" type="url" placeholder="https://….netlify.app/.netlify/functions/send"></label>
@@ -140,6 +150,11 @@ dialog::backdrop{background:#0008}
   </div>
   <label>Цены, $ за 1 млн токенов: модель → [вход, выход, кэш]<textarea id="pr" spellcheck="false"></textarea></label>
   <label>Расшифровка голоса, $ за минуту<input id="sp" type="number" step="0.001"></label>
+  <fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600;padding:0">Подписи к письмам</legend>
+   <p class="note" style="margin:6px 0 10px">Подписи хранятся только на этом устройстве и в ИИ не отправляются: модель ставит метку, а приложение подставляет подпись при показе, копировании и отправке. Под письмом подпись можно сменить.</p>
+   <div class="sigs" id="sigs"></div>
+   <button type="button" id="addSig" style="margin-top:8px">+ Добавить подпись</button>
+  </fieldset>
   <label>Инструкция ассистента<textarea id="sys" spellcheck="false" style="min-height:260px"></textarea></label>
   <div id="chk" aria-live="polite"></div>
   <div class="btns">
@@ -195,6 +210,10 @@ const SYS=`Ты — личный ассистент руководителя в 
 - Презентация: блок \`\`\`slides с JSON {"title":"…","slides":[{"title":"вывод слайда","bullets":["…"],"notes":"…"}]}, 5–7 слайдов.
 Не пиши, какая ты модель, и не считай стоимость — это делает приложение.`;
 const DEF={mode:'auto',kA:'',kO:'',mA:'claude-opus-5-5',mO:'gpt-6-sol',mS:'gpt-4o-mini-transcribe',mT:8000,sp:0.003,mailUrl:'',mailTok:'',
+ sigs:[{n:'Новое · внешним',t:'С уважением,\n[Имя Фамилия]\n[Должность]\n[Компания]\nТел.: [+7 …] · [сайт]'},
+  {n:'Новое · коллегам',t:'С уважением,\n[Имя Фамилия]\n[Должность], вн. [номер]'},
+  {n:'Ответ · внешним',t:'С уважением,\n[Имя Фамилия]\n[Должность], [Компания]'},
+  {n:'Ответ · коллегам',t:'[Имя]'}],
  pr:{'claude-opus-5-5':[4,20,0.2],'claude-sonnet-5-5':[2,10,0.2],'claude-haiku-5-5':[0.1,0.5,0.01],'gpt-6-sol':[2,10,0.2],'gpt-6-astra':[10,50,1],'gpt-6-luna':[0.1,0.5,0.01]},sys:SYS};
 const NAMES={'claude-opus-5-5':'Claude Opus 5.5','claude-sonnet-5-5':'Claude Sonnet 5.5','claude-haiku-5-5':'Claude Haiku 5.5','gpt-6-sol':'ChatGPT · GPT-6 Sol','gpt-6-astra':'ChatGPT · GPT-6 Astra','gpt-6-luna':'ChatGPT · GPT-6 Luna'};
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
@@ -205,6 +224,13 @@ $('modeSel').value=S.mode;$('modeSel').onchange=e=>{S.mode=e.target.value;store.
 // ---------------- состояние чата ----------------
 let chat=store.get('mua.chat',[]);let pending=[];let busy=false;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SIG_RE=/\n?[ \t]*\**\[\[\s*Подпись:\s*([^\]]*?)\s*\]\]\**[ \t]*/g;
+const sigName=m=>{if(m.sig!=null)return m.sig;const x=/\[\[\s*Подпись:\s*([^\]]*?)\s*\]\]/.exec(m.text||'');return x?x[1].replace(/[«»"]/g,'').trim():null;};
+const hasSig=m=>/\[\[\s*Подпись:/.test(m.text||'');
+const nrm=x=>String(x).toLowerCase().replace(/[«»"·.\-–—]/g,' ').replace(/\s+/g,' ').trim();
+function sigText(name){const L=S.sigs||[];if(name==='')return '';const f=L.find(x=>nrm(x.n)===nrm(name))||L[0];return f?f.t:'';}
+function withSig(m){if(!hasSig(m))return m.text;const t=sigText(sigName(m));let done=false;
+ return m.text.replace(SIG_RE,()=>{if(done)return '';done=true;return t?'\n\n'+t+'\n':'';}).replace(/\n{3,}/g,'\n\n');}
 const money=v=>v>0&&v<0.005?'<$0.01':'$'+v.toFixed(2);
 function saveChat(){store.set('mua.chat',chat.map(m=>({...m,att:(m.att||[]).map(a=>a.kind==='text'?a:{kind:a.kind,name:a.name,lost:true})})));}
 function total(){$('total').textContent='Тема: '+money(chat.reduce((s,m)=>s+(m.cost||0),0));}
@@ -247,7 +273,9 @@ document.addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])]
 document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{e.preventDefault();addFiles([...e.dataTransfer.files]);});
 
 // ---------------- модели ----------------
-function sysText(){const d=new Date();return S.sys+`\n\nСейчас: ${d.toLocaleString('ru-RU',{dateStyle:'full',timeStyle:'short'})}, часовой пояс ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`;}
+function sigRule(){const L=(S.sigs||[]).filter(x=>x.n.trim());if(!L.length)return '';
+ return `\n\nПОДПИСЬ В ПИСЬМАХ\nСамо прощание и подпись («С уважением», имя, должность, телефон) не пиши. Последней строкой каждого письма и поручения поставь отдельной строкой метку [[Подпись: НАЗВАНИЕ]], где НАЗВАНИЕ — ровно одно из: ${L.map(x=>'«'+x.n+'»').join(', ')}. Выбирай по смыслу: новое письмо или ответ (ответ, повторное, напоминание, пересылка); коллегам внутри компании или внешним (клиенты, поставщики, подрядчики, контрагенты). Если я назвал подпись сам — бери её. Приложение подставит текст подписи.`;}
+function sysText(){const d=new Date();return S.sys+sigRule()+`\n\nСейчас: ${d.toLocaleString('ru-RU',{dateStyle:'full',timeStyle:'short'})}, часовой пояс ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`;}
 function asClaude(){return chat.filter(m=>!m.error).map(m=>{if(m.role==='assistant')return{role:'assistant',content:m.text||'—'};
  const c=[];(m.att||[]).forEach(a=>{if(a.lost)c.push({type:'text',text:`[Файл «${a.name}» был в чате раньше, но после перезагрузки недоступен]`});
   else if(a.kind==='image')c.push({type:'image',source:{type:'base64',media_type:a.mime,data:a.data}});
@@ -342,7 +370,7 @@ async function openMail(m,el){
 $('mailX').onclick=()=>$('mailDlg').close();
 $('mGo').onclick=async()=>{const b=$('mGo');b.disabled=true;$('mStat').textContent='Отправляю…';
  const clone=mailEl.cloneNode(true);clone.querySelectorAll('.fb').forEach(x=>x.remove());
- const text=mailMsg.text.replace(/^\s*\**Тема:.*\n?/m,'').replace(/```[\s\S]*?```/g,'[см. вложение]').trim();
+ const text=withSig(mailMsg).replace(/^\s*\**Тема:.*\n?/m,'').replace(/```[\s\S]*?```/g,'[см. вложение]').trim();
  try{const r=await fetch(S.mailUrl,{method:'POST',headers:{'content-type':'application/json','x-app-token':S.mailTok},body:JSON.stringify({subject:$('mSubj').value.trim(),text,html:'<div style="font-family:Arial,sans-serif">'+clone.innerHTML+'</div>',attachments:mailAtt})});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||('ошибка '+r.status));
   mailMsg.sent=Date.now();saveChat();$('mailDlg').close();draw();}
@@ -350,7 +378,7 @@ $('mGo').onclick=async()=>{const b=$('mGo');b.disabled=true;$('mStat').textConte
  b.disabled=false;};
 function fileButtons(box){
  box.querySelectorAll('pre>code').forEach((code,i)=>{const lang=(code.className.match(/language-(\w+)/)||[])[1]||'',txt=code.textContent,bar=document.createElement('div');bar.className='fb';
-  const add=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>fn(b);bar.append(b);};
+  const add=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>fn(b);bar.append(b);};
   if(lang==='ics'){let ics=txt.trim();if(!/BEGIN:VCALENDAR/.test(ics))ics='BEGIN:VCALENDAR\r\nVERSION:2.0\r\n'+ics+'\r\nEND:VCALENDAR';
    add('Событие в календарь (.ics)',()=>dl(`sobytie-${stamp()}-${i+1}.ics`,new Blob([ics.replace(/\r?\n/g,'\r\n')],{type:'text/calendar'})));}
   if(lang==='csv'){add('Скачать .csv',()=>dl(`tablica-${stamp()}.csv`,new Blob(['\ufeff'+txt],{type:'text/csv'})));
@@ -359,13 +387,22 @@ function fileButtons(box){
   add('Копировать',b=>copy(txt,b));
   code.parentElement.before(bar);});
 }
+const IC={copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>',
+ mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+ send:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>',
+ doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>'};
 function answerActions(m,el){
- const acts=document.createElement('div');acts.className='acts';const add=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>fn(b);acts.append(b);};
- add('Копировать',b=>copy(m.text,b));
+ const acts=document.createElement('div');acts.className='acts';
+ const add=(icon,label,fn,cls)=>{const b=document.createElement('button');b.type='button';if(cls)b.className=cls;b.innerHTML=IC[icon]+'<span>'+esc(label)+'</span>';b.onclick=()=>fn(b);acts.append(b);return b;};
+ add('copy','Копировать',b=>copy(withSig(m),b));
  const subj=(m.text.match(/^\s*\**Тема:\**\s*(.+)$/m)||[])[1];
- if(subj)add('Открыть как письмо',()=>{let body=m.text.replace(/^[\s\S]*?Тема:.*\n/,'').trim();if(body.length>1800)body=body.slice(0,1800)+'\n…[текст обрезан — остальное скопируйте]';location.href='mailto:?subject='+encodeURIComponent(subj.trim())+'&body='+encodeURIComponent(body);});
- add('Отправить на почту',()=>openMail(m,el));
- add('Сохранить в Word',()=>dl(`otvet-${stamp()}.doc`,new Blob(['\ufeff<html><head><meta charset="utf-8"></head><body style="font-family:Arial">'+el.innerHTML+'</body></html>'],{type:'application/msword'})));
+ if(subj)add('mail','Открыть как письмо',()=>{let body=withSig(m).replace(/^[\s\S]*?Тема:.*\n/,'').trim();if(body.length>1800)body=body.slice(0,1800)+'\n…[текст обрезан — остальное скопируйте]';location.href='mailto:?subject='+encodeURIComponent(subj.replace(/\*+/g,'').trim())+'&body='+encodeURIComponent(body);});
+ add('send','Отправить на почту',()=>openMail(m,el),'pri');
+ add('doc','Сохранить в Word',()=>dl(`otvet-${stamp()}.doc`,new Blob(['\ufeff<html><head><meta charset="utf-8"></head><body style="font-family:Arial">'+el.innerHTML+'</body></html>'],{type:'application/msword'})));
+ if(hasSig(m)&&(S.sigs||[]).length){const sel=document.createElement('select');sel.setAttribute('aria-label','Подпись к письму');
+  const cur=sigName(m),L=S.sigs,curN=cur===''?'':((L.find(x=>nrm(x.n)===nrm(cur))||{}).n??L[0].n);
+  sel.innerHTML=L.map(x=>`<option value="${esc(x.n)}">Подпись: ${esc(x.n)}</option>`).join('')+'<option value="">Без подписи</option>';sel.value=curN;
+  sel.onchange=()=>{m.sig=sel.value;saveChat();draw();};acts.append(sel);}
  return acts;}
 function metaLine(m){if(m.error)return '';const name=NAMES[m.model]||NAMES[(m.model||'').replace(/-\d{8}$/,'')]||m.model;
  let s=`Ответил: <b>${esc(name)}</b> · ${m.inTok.toLocaleString('ru-RU')} → ${m.outTok.toLocaleString('ru-RU')} токенов · ${m.priced?money(m.cost):'цена модели не задана в настройках'}`;
@@ -390,7 +427,7 @@ function draw(){
  L.innerHTML='';
  chat.forEach(m=>{const d=document.createElement('div');d.className='msg '+(m.role==='user'?'u':'a');
   if(m.role==='user'){d.innerHTML=`<div class="bub">${esc(m.text||'')}${(m.att||[]).length?`<div class="att">${m.att.map(a=>`<span>${esc(a.name)}${a.lost?' (недоступен)':''}</span>`).join('')}</div>`:''}</div>`;}
-  else{const b=document.createElement('div');b.className='bub'+(m.error?' err':'');b.innerHTML=m.error?esc(m.text):md(m.text);d.append(b);
+  else{const b=document.createElement('div');b.className='bub'+(m.error?' err':'');b.innerHTML=m.error?esc(m.text):md(withSig(m));d.append(b);
    if(!m.error){fileButtons(b);d.append(answerActions(m,b));}const meta=document.createElement('div');meta.className='meta';meta.innerHTML=metaLine(m);d.append(meta);}
   L.append(d);});
  scrollEnd();}
@@ -406,14 +443,18 @@ $('tplBtn').onclick=()=>toggleTpl($('tpl').hidden);
 
 // ---------------- настройки ----------------
 const F=['kA','kO','mA','mO','mS','mT','sp','sys','mailUrl','mailTok'];
-function fill(src){F.forEach(k=>$(k).value=src[k]);$('pr').value=JSON.stringify(src.pr,null,1);$('chk').textContent='';}
+function sigRow(x){const d=document.createElement('div');d.className='sig';d.innerHTML=`<div class="h"><input type="text" class="sn" aria-label="Название подписи" placeholder="Например: Новое · внешним"><button type="button" aria-label="Удалить подпись">Удалить</button></div><textarea class="st" aria-label="Текст подписи" spellcheck="false"></textarea>`;
+ d.querySelector('.sn').value=x.n;d.querySelector('.st').value=x.t;d.querySelector('button').onclick=()=>d.remove();$('sigs').append(d);}
+function fill(src){F.forEach(k=>$(k).value=src[k]);$('pr').value=JSON.stringify(src.pr,null,1);$('chk').textContent='';$('sigs').innerHTML='';(src.sigs||[]).forEach(sigRow);}
+$('addSig').onclick=()=>{sigRow({n:'',t:'С уважением,\n'});$('sigs').lastElementChild.querySelector('.sn').focus();};
 $('openSet').onclick=()=>{fill(S);$('set').showModal();};
 $('closeSet').onclick=()=>$('set').close();
 $('set').addEventListener('click',e=>{if(e.target===$('set'))$('set').close();});
-$('defs').onclick=()=>fill({...DEF,kA:$('kA').value,kO:$('kO').value});
+$('defs').onclick=()=>{const keep={kA:$('kA').value,kO:$('kO').value,mailUrl:$('mailUrl').value,mailTok:$('mailTok').value,sigs:readSigs()};fill({...DEF,...keep});};
+function readSigs(){return [...$('sigs').querySelectorAll('.sig')].map(d=>({n:d.querySelector('.sn').value.trim().replace(/[\[\]«»]/g,''),t:d.querySelector('.st').value.replace(/\s+$/,'')})).filter(x=>x.n);}
 $('setForm').addEventListener('submit',e=>{if(e.submitter&&e.submitter.value==='save'){
- const n={...S};F.forEach(k=>n[k]=$(k).value.trim());n.mT=+n.mT||8000;n.sp=+n.sp||0;try{n.pr=JSON.parse($('pr').value);}catch{e.preventDefault();$('chk').textContent='Цены: ошибка в формате JSON';return;}
- S=n;store.set('mua.settings',S);draw();}});
+ const n={...S};F.forEach(k=>n[k]=$(k).value.trim());n.mT=+n.mT||8000;n.sp=+n.sp||0;n.sigs=readSigs();try{n.pr=JSON.parse($('pr').value);}catch{e.preventDefault();$('chk').textContent='Цены: ошибка в формате JSON';return;}
+ S=n;store.set('mua.settings',S);draw();setHint('Настройки сохранены');setTimeout(()=>setHint(''),2500);}});
 $('test').onclick=async()=>{const old=S;S={...S,kA:$('kA').value.trim(),kO:$('kO').value.trim(),mA:$('mA').value.trim(),mO:$('mO').value.trim(),mT:16};const saved=chat;chat=[{role:'user',text:'Ответь одним словом: работает'}];
  $('chk').textContent='Проверяю…';const out=[];
  for(const [n,fn] of [['Claude',callClaude],['ChatGPT',callGPT]]){try{const r=await fn();out.push(`${n}: работает (${r.model})`);}catch(e){out.push(`${n}: ${why(e)}`);}}
