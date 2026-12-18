@@ -3,47 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Мой ИИ-ассистент</title>
-<meta name="theme-color" content="#23463a">
+<title>ИИ-ассистент МУ</title>
+<meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f3ef,#121416);--panel:light-dark(#fff,#1c1f22);--ink:light-dark(#1b211e,#ecebe6);--sub:light-dark(#5f655f,#a7aca6);--line:light-dark(#deded7,#30353a);--acc:#23463a;--acc2:light-dark(#e7efe9,#1f3129);--warn:#b4532a}
+:root{color-scheme:light dark;--bg:light-dark(#f2f2f2,#121314);--panel:light-dark(#fff,#1d1e20);--ink:light-dark(#1a1a1a,#eeeeee);--sub:light-dark(#595959,#a6a6a6);--line:light-dark(#dedede,#333538);--acc:#ec1b2f;--acc2:light-dark(#f2f2f2,#2a2b2e);--ubub:light-dark(#1a1a1a,#2f3134);--warn:#c2410c}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--panel);padding:8px 14px}
-button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #c9952f;outline-offset:2px}
+button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #ec1b2f;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-.top{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px));background:var(--acc);color:#fff;flex-wrap:wrap}
-.top h1{font-size:18px;margin:0;flex:1 0 auto;white-space:nowrap;min-width:max-content}
-.top button,.top a{background:transparent;color:#fff;border-color:#ffffff55;text-decoration:none;display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid #ffffff55;font-size:15px}
-#total{font-size:14px;opacity:.9}
+.top{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px));background:#fff;color:#1a1a1a;border-bottom:3px solid var(--acc)}
+.top img{height:34px;width:auto;display:block}
+.top h1{font-size:19px;margin:0;flex:1;white-space:nowrap}
+.top a{color:#1a1a1a;text-decoration:none;display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid #dedede;font-size:15px;white-space:nowrap}
+#total{font-size:14px;color:#595959;white-space:nowrap}
 </style>
 <header class="top">
- <h1>Мой ИИ-ассистент</h1>
- <span id="total" title="Стоимость запросов в этом чате">$0.000</span>
+ <img src="mark.png" alt="МУ">
+ <h1>ИИ-ассистент</h1>
+ <span id="total" title="Стоимость запросов в этой теме">$0.00</span>
  <a href="pack.html?pwa=1">Упаковка 3D</a>
- <button id="newChat">Новый чат</button>
- <button id="openSet">Настройки</button>
 </header>
 <style>
 main{flex:1;overflow-y:auto;padding:16px max(12px,4vw)}
 .wrap{max-width:860px;margin:0 auto}
 .empty h2{font-size:clamp(26px,4vw,38px);line-height:1.1;margin:8px 0}
+.empty b{color:var(--acc)}
 .empty p{color:var(--sub);max-width:60ch}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .chips button{font-size:15px;background:var(--acc2);border-color:transparent}
 .msg{margin:14px 0;display:flex;flex-direction:column}
 .msg.u{align-items:flex-end}
 .bub{max-width:100%;padding:12px 16px;border-radius:18px;background:var(--panel);border:1px solid var(--line);overflow-wrap:anywhere}
-.u .bub{background:var(--acc);color:#fff;border-color:var(--acc);max-width:85%;white-space:pre-wrap}
+.u .bub{background:var(--ubub);color:#fff;border-color:var(--ubub);max-width:85%;white-space:pre-wrap}
 .bub pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;overflow-x:auto;font-size:14px;white-space:pre}
 .bub table{border-collapse:collapse;display:block;overflow-x:auto}
 .bub td,.bub th{border:1px solid var(--line);padding:4px 8px;font-size:14px}
@@ -69,23 +70,34 @@ main{flex:1;overflow-y:auto;padding:16px max(12px,4vw)}
 textarea#inp{flex:1;resize:none;min-height:48px;max-height:40vh;padding:12px 14px;border-radius:18px;border:1px solid var(--line);background:var(--bg);font-size:16px}
 .ib{width:48px;height:48px;padding:0;display:grid;place-items:center;flex:none}
 #send{background:var(--acc);color:#fff;border-color:var(--acc)}
+#send:disabled{opacity:.5}
 #mic.rec{background:var(--warn);color:#fff;border-color:var(--warn)}
 .modebar{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--sub);flex-wrap:wrap}
-.modebar select{border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--bg);font-size:14px;min-height:36px}
+.modebar select{border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--bg);font-size:14px;min-height:36px;max-width:100%;order:5;flex-basis:100%}
+.modebar button{min-height:36px;font-size:14px;padding:4px 12px}
+.modebar .sp{flex:1}
+#tplBtn[aria-expanded=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+#tpl{display:flex;flex-wrap:wrap;gap:6px;max-height:34vh;overflow-y:auto}
+#tpl[hidden]{display:none}
+#tpl button{min-height:36px;font-size:14px;padding:4px 12px;background:var(--acc2);border-color:transparent}
+#hint{flex-basis:100%;order:6}
 </style>
 <footer class="comp">
  <div class="wrap">
+  <div id="tpl" hidden></div>
   <div class="pend" id="pend"></div>
   <div class="row">
    <button class="ib" id="att" title="Прикрепить файл" aria-label="Прикрепить файл">＋</button>
    <input type="file" id="file" multiple hidden accept="image/*,application/pdf,.pdf,.csv,.xlsx,.xls,.txt,.md,.eml,.json,.docx,audio/*">
-   <textarea id="inp" rows="1" placeholder="Команда голосом или текстом…" aria-label="Сообщение"></textarea>
+   <textarea id="inp" rows="1" placeholder="Голосом или текстом…" aria-label="Сообщение"></textarea>
    <button class="ib" id="mic" title="Надиктовать" aria-label="Надиктовать">🎙</button>
    <button class="ib" id="send" title="Отправить" aria-label="Отправить">➤</button>
   </div>
   <div class="modebar">
-   <label for="modeSel">Модель:</label>
-   <select id="modeSel"><option value="auto">Claude, при сбое — ChatGPT</option><option value="claude">Только Claude</option><option value="gpt">Только ChatGPT</option></select>
+   <button id="tplBtn" aria-expanded="false" aria-controls="tpl">Шаблоны запросов</button>
+   <select id="modeSel" aria-label="Модель"><option value="auto">Claude, при сбое — ChatGPT</option><option value="claude">Только Claude</option><option value="gpt">Только ChatGPT</option></select>
+   <button id="newChat" title="Начать новую тему: история прошлой темы больше не отправляется модели">Новая тема</button>
+   <button id="openSet">Настройки</button>
    <span id="hint"></span>
   </div>
  </div>
@@ -93,6 +105,8 @@ textarea#inp{flex:1;resize:none;min-height:48px;max-height:40vh;padding:12px 14p
 <style>
 dialog{border:0;border-radius:20px;padding:0;max-width:min(720px,96vw);width:100%;background:var(--panel);color:var(--ink)}
 dialog::backdrop{background:#0008}
+.dhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dhead button{width:44px;padding:0;font-size:20px}
 .dlg{padding:20px;display:grid;gap:14px;max-height:88vh;overflow-y:auto}
 .dlg h2{margin:0;font-size:22px}
 .dlg label{display:grid;gap:4px;font-size:15px}
@@ -106,7 +120,7 @@ dialog::backdrop{background:#0008}
 </style>
 <dialog id="set">
  <form class="dlg" method="dialog" id="setForm">
-  <h2>Настройки</h2>
+  <div class="dhead"><h2>Настройки</h2><button type="button" id="closeSet" aria-label="Закрыть без сохранения">✕</button></div>
   <p class="note">Ключи хранятся только в этом браузере на этом устройстве и уходят напрямую в Anthropic и OpenAI. Не открывайте приложение с ключами на чужих устройствах. Только учебные и открытые данные (категории 1–2).</p>
   <div class="two">
    <label>Ключ Anthropic (Claude)<input id="kA" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
@@ -128,7 +142,7 @@ dialog::backdrop{background:#0008}
    <button type="button" id="test">Проверить ключи</button>
    <button type="button" id="defs">Вернуть по умолчанию</button>
    <button value="cancel">Отмена</button>
-   <button id="save" value="save" style="background:var(--acc);color:#fff;border-color:var(--acc)">Сохранить</button>
+   <button id="save" value="save" style="background:var(--ink);color:var(--panel);border-color:var(--ink)">Сохранить</button>
   </div>
  </form>
 </dialog>
@@ -176,9 +190,9 @@ $('modeSel').value=S.mode;$('modeSel').onchange=e=>{S.mode=e.target.value;store.
 // ---------------- состояние чата ----------------
 let chat=store.get('mua.chat',[]);let pending=[];let busy=false;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money=v=>'$'+(v<0.01?v.toFixed(4):v.toFixed(3));
+const money=v=>v>0&&v<0.005?'<$0.01':'$'+v.toFixed(2);
 function saveChat(){store.set('mua.chat',chat.map(m=>({...m,att:(m.att||[]).map(a=>a.kind==='text'?a:{kind:a.kind,name:a.name,lost:true})})));}
-function total(){$('total').textContent='Чат: '+money(chat.reduce((s,m)=>s+(m.cost||0),0));}
+function total(){$('total').textContent='Тема: '+money(chat.reduce((s,m)=>s+(m.cost||0),0));}
 
 // ---------------- загрузка библиотек по требованию ----------------
 const libs={};function lib(url){return libs[url]||(libs[url]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=url;s.onload=ok;s.onerror=()=>no(Error('Не удалось загрузить '+url));document.head.append(s);}));}
@@ -331,8 +345,7 @@ const CMDS=[['Сводка голосовых','Вот голосовые от �
  ['Можно ли загружать?','У меня документ: [опишите словами, что в нём]. Можно ли с ним работать здесь?']];
 function draw(){
  const L=$('list');
- if(!chat.length){L.innerHTML=`<div class="empty"><h2>Что сделать?</h2><p>Скажите команду голосом (кнопка 🎙), напишите или прикрепите файл: фото, PDF, таблицу, голосовое. Ниже — 13 команд из обучения, нажмите, чтобы подставить текст.</p><div class="chips">${CMDS.map((c,i)=>`<button data-c="${i}">${esc(c[0])}</button>`).join('')}</div></div>`;
-  L.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{$('inp').value=CMDS[+b.dataset.c][1];grow();$('inp').focus();});return;}
+ if(!chat.length){L.innerHTML=`<div class="empty"><h2>Что сделать?</h2><p>Скажите команду голосом (кнопка 🎙), напишите или прикрепите файл: фото, PDF, таблицу, голосовое. Готовые команды из обучения — по кнопке <b>«Шаблоны запросов»</b> внизу.</p></div>`;return;}
  L.innerHTML='';
  chat.forEach(m=>{const d=document.createElement('div');d.className='msg '+(m.role==='user'?'u':'a');
   if(m.role==='user'){d.innerHTML=`<div class="bub">${esc(m.text||'')}${(m.att||[]).length?`<div class="att">${m.att.map(a=>`<span>${esc(a.name)}${a.lost?' (недоступен)':''}</span>`).join('')}</div>`:''}</div>`;}
@@ -342,12 +355,20 @@ function draw(){
  scrollEnd();}
 function scrollEnd(){const s=$('scroll');s.scrollTop=s.scrollHeight;}
 $('newChat').onclick=()=>{if(chat.length&&!confirmNew())return;chat=[];pending=[];drawPending();saveChat();draw();total();};
-let armed=0;function confirmNew(){if(Date.now()-armed<4000)return true;armed=Date.now();$('newChat').textContent='Точно? Нажмите ещё раз';setTimeout(()=>$('newChat').textContent='Новый чат',4000);return false;}
+let armed=0;function confirmNew(){if(Date.now()-armed<4000)return true;armed=Date.now();$('newChat').textContent='Точно? Нажмите ещё раз';setTimeout(()=>$('newChat').textContent='Новая тема',4000);return false;}
+
+// ---------------- шаблоны ----------------
+$('tpl').innerHTML=CMDS.map((c,i)=>`<button data-c="${i}">${esc(c[0])}</button>`).join('');
+$('tpl').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{$('inp').value=CMDS[+b.dataset.c][1];grow();$('inp').focus();toggleTpl(false);});
+function toggleTpl(open){$('tpl').hidden=!open;$('tplBtn').setAttribute('aria-expanded',String(open));}
+$('tplBtn').onclick=()=>toggleTpl($('tpl').hidden);
 
 // ---------------- настройки ----------------
 const F=['kA','kO','mA','mO','mS','mT','sp','sys'];
 function fill(src){F.forEach(k=>$(k).value=src[k]);$('pr').value=JSON.stringify(src.pr,null,1);$('chk').textContent='';}
 $('openSet').onclick=()=>{fill(S);$('set').showModal();};
+$('closeSet').onclick=()=>$('set').close();
+$('set').addEventListener('click',e=>{if(e.target===$('set'))$('set').close();});
 $('defs').onclick=()=>fill({...DEF,kA:$('kA').value,kO:$('kO').value});
 $('setForm').addEventListener('submit',e=>{if(e.submitter&&e.submitter.value==='save'){
  const n={...S};F.forEach(k=>n[k]=$(k).value.trim());n.mT=+n.mT||8000;n.sp=+n.sp||0;try{n.pr=JSON.parse($('pr').value);}catch{e.preventDefault();$('chk').textContent='Цены: ошибка в формате JSON';return;}

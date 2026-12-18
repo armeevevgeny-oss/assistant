@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.png">
 <title>Паштет Н 360°</title>
 <meta name="claude:search" content="Интерактивный 3D-концепт упаковки: прямоугольный пластиковый лоток с оформлением вымышленного мясного паштета, который можно вращать на 360 градусов. Можно смотреть с разных сторон, снять плёнку, заменить оформление своей картинкой и скачать шаблоны развёртки. Ниже — калькулятор: сколько лотков помещается в короб и на паллету, со схемой укладки и данными для технолога. Похоже на просмотрщик упаковки или 3D-макет для презентации клиенту.">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f3ef,#15171a);--panel:light-dark(#ffffff,#1e2125);--ink:light-dark(#1d2320,#ecebe6);--sub:light-dark(#5d635f,#a9ada8);--line:light-dark(#dcdcd5,#33373c);--acc:#23463a;--gold:#c9952f}
+:root{color-scheme:light dark;--bg:light-dark(#f4f3ef,#15171a);--panel:light-dark(#ffffff,#1e2125);--ink:light-dark(#1d2320,#ecebe6);--sub:light-dark(#5d635f,#a9ada8);--line:light-dark(#dcdcd5,#33373c);--acc:#ec1b2f;--gold:#ec1b2f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -107,7 +108,7 @@ legend{font-weight:700;padding:0 6px}
 .f input,.f select{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
 .f select{grid-column:1/-1}
 .res{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
-.res div{background:var(--acc);color:#fff;border-radius:16px;padding:14px 16px}
+.res div{background:#1a1a1a;color:#fff;border-left:6px solid var(--acc);border-radius:16px;padding:14px 16px}
 .res b{display:block;font-size:clamp(28px,3.4vw,40px);line-height:1.05}
 .res span{font-size:14px;opacity:.9}
 .pics{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
@@ -427,7 +428,7 @@ function calc(){
  $('res').innerHTML=items.map(i=>`<div><b>${i[0]}</b><span>${i[1]}</span></div>`).join('');
  $('capBox').textContent=`Короб сверху: ${lay.cols} × ${lay.rows} ${full?`лотков, ${layers} яр.`:'стопок'}`;
  $('capPal').textContent=`Паллета сверху: ${pf.cols} × ${pf.rows} коробов в ярусе`;
- plan($('svgBox'),bL,bW,lay,'#f6f0e4','#23463a',12);plan($('svgPal'),pL,pW,pf,'#d9b98a','#7a5a32',2);
+ plan($('svgBox'),bL,bW,lay,'#ffffff','#1a1a1a',12);plan($('svgPal'),pL,pW,pf,'#d9b98a','#7a5a32',2);
  $('techT').innerHTML=[['Верх по бортику','120 × 85 мм'],['Дно','100 × 70 мм'],['Высота','70 мм'],['Объём до края (по модели)','≈ '+Math.round(V/5)*5+' мл'],['Налив на 90 % объёма','≈ '+Math.round(V*.9/5)*5+' мл'],['Ширина бортика под запайку','≈ 5 мм (по фото)']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
 }
 document.querySelectorAll('.calc input,.calc select').forEach(e=>e.addEventListener('input',calc));
