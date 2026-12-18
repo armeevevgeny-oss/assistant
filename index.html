@@ -58,13 +58,14 @@ main{flex:1;overflow-y:auto;padding:16px max(12px,4vw)}
 .acts .pri:hover{border-color:#b3121f;background:#d31527}
 .acts select{appearance:none;-webkit-appearance:none;padding-right:30px;background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23777' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 11px center;cursor:pointer;max-width:100%}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.bub .cpy{float:right;margin:-4px -6px 6px 10px}
-.cpy{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 10px;font-size:13px;font-weight:500;border-radius:8px;border:1px solid light-dark(#cfcfcf,#4a4c50);background:var(--panel);color:var(--sub);box-shadow:none}
+.bub .cpy{float:right;margin:-6px -10px 4px 8px}
+.cpy{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;min-height:36px;padding:0;font-size:15px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--sub);box-shadow:none}
+.cpy:hover{background:var(--acc2)}
 .cpy:hover{color:var(--ink);border-color:var(--ink)}
-.cpy svg{width:15px;height:15px;flex:none}
-.cpy.ok{color:#15803d;border-color:#15803d}
+.cpy svg{width:18px;height:18px;flex:none}
+.cpy.ok{color:#15803d}
 .code{border:1px solid var(--line);border-radius:10px;background:var(--bg);margin:10px 0;overflow:hidden;clear:both}
-.code-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--sub)}
+.code-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 2px 12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--sub)}
 .bub .code pre{border:0;border-radius:0;margin:0}
 .sigs{display:grid;gap:10px}
 .sig{border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:6px}
@@ -356,7 +357,10 @@ function md(t){if(window.marked&&window.DOMPurify)return DOMPurify.sanitize(mark
 function dl(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
 const stamp=()=>new Date().toLocaleDateString('ru-RU').replace(/\./g,'-');
 async function copy(t,btn){const l=btn.querySelector('span')||btn,o=l.textContent;try{await navigator.clipboard.writeText(t);l.textContent='Скопировано';btn.classList.add('ok');}catch{l.textContent='Не удалось';}setTimeout(()=>{l.textContent=o;btn.classList.remove('ok');},1600);}
-function cpyBtn(get){const b=document.createElement('button');b.type='button';b.className='cpy';b.innerHTML=IC.copy+'<span>Копировать</span>';b.onclick=()=>copy(get(),b);return b;}
+const CHK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg>';
+function cpyBtn(get){const b=document.createElement('button');b.type='button';b.className='cpy';b.title='Копировать';b.setAttribute('aria-label','Копировать');b.innerHTML=IC.copy;
+ b.onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText(get());}catch{ok=false;}b.innerHTML=ok?CHK:'✕';b.classList.toggle('ok',ok);b.title=ok?'Скопировано':'Не удалось скопировать';b.setAttribute('aria-label',b.title);
+  setTimeout(()=>{b.innerHTML=IC.copy;b.classList.remove('ok');b.title='Копировать';b.setAttribute('aria-label','Копировать');},1500);};return b;}
 const clean=el=>{const c=el.cloneNode(true);c.querySelectorAll('.fb,.cpy,.code-h').forEach(x=>x.remove());return c;};
 async function makePptx(txt){const spec=JSON.parse(txt);await lib(PPTX_URL);const p=new PptxGenJS();p.layout='LAYOUT_WIDE';
  const t=p.addSlide();t.background={color:'1A1A1A'};t.addShape('rect',{x:0,y:0,w:.25,h:7.5,fill:{color:'EC1B2F'}});t.addText(spec.title||'Презентация',{x:.7,y:2.4,w:12,h:1.4,fontSize:36,bold:true,color:'FFFFFF',fontFace:'Arial'});
