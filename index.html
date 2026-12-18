@@ -58,6 +58,14 @@ main{flex:1;overflow-y:auto;padding:16px max(12px,4vw)}
 .acts .pri:hover{border-color:#b3121f;background:#d31527}
 .acts select{appearance:none;-webkit-appearance:none;padding-right:30px;background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23777' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 11px center;cursor:pointer;max-width:100%}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.bub .cpy{float:right;margin:-4px -6px 6px 10px}
+.cpy{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 10px;font-size:13px;font-weight:500;border-radius:8px;border:1px solid light-dark(#cfcfcf,#4a4c50);background:var(--panel);color:var(--sub);box-shadow:none}
+.cpy:hover{color:var(--ink);border-color:var(--ink)}
+.cpy svg{width:15px;height:15px;flex:none}
+.cpy.ok{color:#15803d;border-color:#15803d}
+.code{border:1px solid var(--line);border-radius:10px;background:var(--bg);margin:10px 0;overflow:hidden;clear:both}
+.code-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--sub)}
+.bub .code pre{border:0;border-radius:0;margin:0}
 .sigs{display:grid;gap:10px}
 .sig{border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:6px}
 .sig .h{display:flex;gap:8px}.sig .h input{flex:1}
@@ -347,7 +355,9 @@ $('mic').onclick=async()=>{
 function md(t){if(window.marked&&window.DOMPurify)return DOMPurify.sanitize(marked.parse(t,{gfm:true,breaks:true}));return '<p>'+esc(t).replace(/\n/g,'<br>')+'</p>';}
 function dl(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
 const stamp=()=>new Date().toLocaleDateString('ru-RU').replace(/\./g,'-');
-async function copy(t,btn){try{await navigator.clipboard.writeText(t);btn.textContent='Скопировано';setTimeout(()=>btn.textContent='Копировать',1500);}catch{btn.textContent='Не удалось';}}
+async function copy(t,btn){const l=btn.querySelector('span')||btn,o=l.textContent;try{await navigator.clipboard.writeText(t);l.textContent='Скопировано';btn.classList.add('ok');}catch{l.textContent='Не удалось';}setTimeout(()=>{l.textContent=o;btn.classList.remove('ok');},1600);}
+function cpyBtn(get){const b=document.createElement('button');b.type='button';b.className='cpy';b.innerHTML=IC.copy+'<span>Копировать</span>';b.onclick=()=>copy(get(),b);return b;}
+const clean=el=>{const c=el.cloneNode(true);c.querySelectorAll('.fb,.cpy,.code-h').forEach(x=>x.remove());return c;};
 async function makePptx(txt){const spec=JSON.parse(txt);await lib(PPTX_URL);const p=new PptxGenJS();p.layout='LAYOUT_WIDE';
  const t=p.addSlide();t.background={color:'1A1A1A'};t.addShape('rect',{x:0,y:0,w:.25,h:7.5,fill:{color:'EC1B2F'}});t.addText(spec.title||'Презентация',{x:.7,y:2.4,w:12,h:1.4,fontSize:36,bold:true,color:'FFFFFF',fontFace:'Arial'});
  (spec.slides||[]).forEach(s=>{const sl=p.addSlide();sl.addShape('rect',{x:.6,y:1.35,w:1.2,h:.06,fill:{color:'EC1B2F'}});sl.addText(s.title||'',{x:.6,y:.4,w:12,h:.9,fontSize:26,bold:true,color:'1A1A1A',fontFace:'Arial'});
@@ -369,7 +379,7 @@ async function openMail(m,el){
  try{mailAtt=await attachmentsFor(m);$('mAtt').textContent=mailAtt.length?'Вложения: '+mailAtt.map(a=>a.filename).join(', '):'Без вложений';}catch(e){mailAtt=[];$('mAtt').textContent='Вложения не собрались: '+e.message;}}
 $('mailX').onclick=()=>$('mailDlg').close();
 $('mGo').onclick=async()=>{const b=$('mGo');b.disabled=true;$('mStat').textContent='Отправляю…';
- const clone=mailEl.cloneNode(true);clone.querySelectorAll('.fb').forEach(x=>x.remove());
+ const clone=clean(mailEl);
  const text=withSig(mailMsg).replace(/^\s*\**Тема:.*\n?/m,'').replace(/```[\s\S]*?```/g,'[см. вложение]').trim();
  try{const r=await fetch(S.mailUrl,{method:'POST',headers:{'content-type':'application/json','x-app-token':S.mailTok},body:JSON.stringify({subject:$('mSubj').value.trim(),text,html:'<div style="font-family:Arial,sans-serif">'+clone.innerHTML+'</div>',attachments:mailAtt})});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||('ошибка '+r.status));
@@ -384,8 +394,9 @@ function fileButtons(box){
   if(lang==='csv'){add('Скачать .csv',()=>dl(`tablica-${stamp()}.csv`,new Blob(['\ufeff'+txt],{type:'text/csv'})));
    add('Скачать .xlsx',async b=>{try{await lib(XLSX_URL);const rows=txt.trim().split(/\r?\n/).map(r=>r.split(';'));const ws=XLSX.utils.aoa_to_sheet(rows.map(r=>r.map(v=>{const n=Number(v.replace(',','.').replace(/\s/g,''));return v!==''&&isFinite(n)?n:v;})));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Лист1');XLSX.writeFile(wb,`tablica-${stamp()}.xlsx`);}catch(e){b.textContent='Ошибка: '+e.message;}});}
   if(lang==='slides')add('Собрать презентацию (.pptx)',async b=>{try{const p=await makePptx(txt);await p.writeFile({fileName:`prezentaciya-${stamp()}.pptx`});}catch(e){b.textContent='Ошибка: '+e.message;}});
-  add('Копировать',b=>copy(txt,b));
-  code.parentElement.before(bar);});
+  const pre=code.parentElement,box=document.createElement('div');box.className='code';const h=document.createElement('div');h.className='code-h';
+  h.innerHTML='<span>'+esc({ics:'Событие календаря',csv:'Таблица',slides:'Презентация'}[lang]||lang||'Текст')+'</span>';h.append(cpyBtn(()=>txt));
+  pre.before(box);box.append(h,pre);if(bar.children.length)box.before(bar);});
 }
 const IC={copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>',
  mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
@@ -394,11 +405,10 @@ const IC={copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 function answerActions(m,el){
  const acts=document.createElement('div');acts.className='acts';
  const add=(icon,label,fn,cls)=>{const b=document.createElement('button');b.type='button';if(cls)b.className=cls;b.innerHTML=IC[icon]+'<span>'+esc(label)+'</span>';b.onclick=()=>fn(b);acts.append(b);return b;};
- add('copy','Копировать',b=>copy(withSig(m),b));
  const subj=(m.text.match(/^\s*\**Тема:\**\s*(.+)$/m)||[])[1];
  if(subj)add('mail','Открыть как письмо',()=>{let body=withSig(m).replace(/^[\s\S]*?Тема:.*\n/,'').trim();if(body.length>1800)body=body.slice(0,1800)+'\n…[текст обрезан — остальное скопируйте]';location.href='mailto:?subject='+encodeURIComponent(subj.replace(/\*+/g,'').trim())+'&body='+encodeURIComponent(body);});
  add('send','Отправить на почту',()=>openMail(m,el),'pri');
- add('doc','Сохранить в Word',()=>dl(`otvet-${stamp()}.doc`,new Blob(['\ufeff<html><head><meta charset="utf-8"></head><body style="font-family:Arial">'+el.innerHTML+'</body></html>'],{type:'application/msword'})));
+ add('doc','Сохранить в Word',()=>dl(`otvet-${stamp()}.doc`,new Blob(['\ufeff<html><head><meta charset="utf-8"></head><body style="font-family:Arial">'+clean(el).innerHTML+'</body></html>'],{type:'application/msword'})));
  if(hasSig(m)&&(S.sigs||[]).length){const sel=document.createElement('select');sel.setAttribute('aria-label','Подпись к письму');
   const cur=sigName(m),L=S.sigs,curN=cur===''?'':((L.find(x=>nrm(x.n)===nrm(cur))||{}).n??L[0].n);
   sel.innerHTML=L.map(x=>`<option value="${esc(x.n)}">Подпись: ${esc(x.n)}</option>`).join('')+'<option value="">Без подписи</option>';sel.value=curN;
@@ -428,7 +438,7 @@ function draw(){
  chat.forEach(m=>{const d=document.createElement('div');d.className='msg '+(m.role==='user'?'u':'a');
   if(m.role==='user'){d.innerHTML=`<div class="bub">${esc(m.text||'')}${(m.att||[]).length?`<div class="att">${m.att.map(a=>`<span>${esc(a.name)}${a.lost?' (недоступен)':''}</span>`).join('')}</div>`:''}</div>`;}
   else{const b=document.createElement('div');b.className='bub'+(m.error?' err':'');b.innerHTML=m.error?esc(m.text):md(withSig(m));d.append(b);
-   if(!m.error){fileButtons(b);d.append(answerActions(m,b));}const meta=document.createElement('div');meta.className='meta';meta.innerHTML=metaLine(m);d.append(meta);}
+   if(!m.error){fileButtons(b);b.prepend(cpyBtn(()=>withSig(m)));d.append(answerActions(m,b));}const meta=document.createElement('div');meta.className='meta';meta.innerHTML=metaLine(m);d.append(meta);}
   L.append(d);});
  scrollEnd();}
 function scrollEnd(){const s=$('scroll');s.scrollTop=s.scrollHeight;}
