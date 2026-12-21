@@ -35,6 +35,9 @@ canvas:active{cursor:grabbing}
 #status{position:absolute;left:16px;bottom:12px;color:var(--sub);font-size:14px}
 .ctrl{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
 .ctrl .sep{flex:1}
+.seg{align-items:center;padding-top:8px;padding-bottom:8px}
+.seg .lab{font-size:14px;color:var(--sub);min-width:86px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
 </style>
 <header>
 <a id="back" href="index.html" hidden style="display:inline-block;margin-bottom:8px;color:var(--sub)">← Ассистент</a>
@@ -54,9 +57,21 @@ canvas:active{cursor:grabbing}
   <button data-v="side">Сбоку</button>
   <button data-v="back">Сзади</button>
   <button data-v="top">Сверху</button>
-  <button id="lidBtn" aria-pressed="false">Снять плёнку</button>
   <span class="sep"></span>
   <button id="shot">Сохранить ракурс PNG</button>
+ </div>
+ <div class="ctrl seg" role="group" aria-label="Укупорка">
+  <span class="lab">Укупорка</span>
+  <button data-lid="film" aria-pressed="true">Запайка плёнкой</button>
+  <button data-lid="cap" aria-pressed="false">Пластиковая крышка</button>
+  <button data-lid="both" aria-pressed="false">Запайка + крышка</button>
+ </div>
+ <div class="ctrl seg" role="group" aria-label="Что показать">
+  <span class="lab">Показать</span>
+  <button data-show="all" aria-pressed="true">Сборка</button>
+  <button data-show="explode" aria-pressed="false">Разнести детали</button>
+  <button data-show="tray" aria-pressed="false">Только ванночка</button>
+  <button data-show="lid" aria-pressed="false">Только укупорка</button>
  </div>
 </section>
 <style>
@@ -180,7 +195,7 @@ legend{font-weight:700;padding:0 6px}
 'use strict';
 // ---------- размеры лотка, мм ----------
 const DEF_DIMS={tL:120,tW:85,bL:100,bW:70,h:70};
-let S,H,FL,LID,Y0,BOT,TOP,RIM_IN,RIM_OUT,IN_BOT,DIMS,oBot,oTop,N,mid,cum,PER,U,segStart,PANEL,parts=[],WRAP_W=4096,WRAP_H=800,LID_W=1440,LID_H=1020;
+let CAP_TOP=0,S,H,FL,LID,Y0,BOT,TOP,RIM_IN,RIM_OUT,IN_BOT,DIMS,oBot,oTop,N,mid,cum,PER,U,segStart,PANEL,parts=[],WRAP_W=4096,WRAP_H=800,LID_W=1440,LID_H=1020;
 // Контур скруглённого прямоугольника. Один и тот же порядок точек для любых размеров:
 // зад(центр) → левый-задний угол → левый бок → левый-передний → фронт → правый-передний → правый бок → правый-задний → зад(центр).
 const SEG=[['s',6],['a',10],['s',14],['a',10],['s',20],['a',10],['s',14],['a',10],['s',6]];
@@ -200,7 +215,7 @@ function outline(o){
  segs.forEach((f,i)=>{const n=SEG[i][1],last=i===segs.length-1;for(let k=0;k<(last?n+1:n);k++)pts.push(f(k/n));});
  return pts;
 }
-function part(mat,lidOnly){const p={mat,lid:!!lidOnly,pos:[],nor:[],uv:[],idx:[]};parts.push(p);return p;}
+function part(mat,grp='tray'){const p={mat,grp,pos:[],nor:[],uv:[],idx:[]};parts.push(p);return p;}
 const v3=(x,y,z)=>[x*S,(y+Y0)*S,z*S];
 const norm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]};
 const cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -226,7 +241,7 @@ function checkDims(d){
  if(d.tL<40||d.tW<30||d.tL>400||d.tW>400)return 'Верх по бортику: от 40 × 30 до 400 × 400 мм.';
  if(d.h<15||d.h>300)return 'Высота: от 15 до 300 мм.';
  if(d.bL<15||d.bW<15)return 'Дно должно быть не меньше 15 × 15 мм.';
- if(d.bL>d.tL-8||d.bW>d.tW-8)return 'Дно должно быть хотя бы на 8 мм меньше верха по бортику — и по длине, и по ширине.';
+ if(d.bL>d.tL-8||d.bW>d.tW-8)return 'Дно должно быть хотя бы на 8 мм меньше верха по бортику — и по длине, и по ширине: в модели бортик 5 мм и стенки должны сужаться к дну.';
  const mT=Math.floor(Math.min(d.tL,d.tW)/2-6),mB=Math.floor(Math.min(d.bL,d.bW)/2-2);
  if(d.rT!=null&&(!(d.rT>=1)||d.rT>mT))return `Радиус углов верха: от 1 до ${mT} мм для такого лотка.`;
  if(d.rB!=null&&(!(d.rB>=1)||d.rB>mB))return `Радиус углов дна: от 1 до ${mB} мм для такого лотка.`;
@@ -246,7 +261,7 @@ function build(d){
  segStart=[];{let k=0;SEG.forEach(s=>{segStart.push(U[k]);k+=s[1];});segStart.push(1);}
  PANEL={back1:[0,segStart[1]],left:[segStart[2],segStart[3]],front:[segStart[4],segStart[5]],right:[segStart[6],segStart[7]],back2:[segStart[8],1]};
  parts=[];
- const label=part('label'),plastic=part('plastic'),inside=part('inside'),lid=part('lid',true);
+ const label=part('label'),plastic=part('plastic'),inside=part('inside'),lid=part('lid','film');
  wall(label,oBot,0,oTop,H,false,(i,y)=>[U[i],(H-y)/H]);
  cap(plastic,outline(BOT),0,false,()=>[0,0]);
  const oRo=outline(RIM_OUT),oRi=outline(RIM_IN),oIb=outline(IN_BOT);
@@ -260,8 +275,14 @@ function build(d){
  {const b=lid.pos.length/3,n=[0,1,0],T=[[hw-13,hd],[hw,hd-13],[hw+6,hd-2.5],[hw-3,hd+6.5]];
   T.forEach(q=>{lid.pos.push(...v3(q[0],LID,q[1]));lid.nor.push(...n);lid.uv.push(...lidUV(Math.min(q[0],hw-.5),Math.min(q[1],hd-.5)));});
   lid.idx.push(b,b+1,b+2,b,b+2,b+3);}
+ // пластиковая крышка: юбка снаружи бортика, верх с утопленной панелью
+ {const r0=RIM_OUT.r,CT=FL+5,cO=outline(R({w:d.tL+3,d:d.tW+3},r0+1.5)),cIn=outline(R({w:d.tL+1,d:d.tW+1},r0+.5)),cI=outline(R({w:d.tL-12,d:d.tW-12},r0-6));
+  const cp=part('cap','cap'),z=()=>[0,0];
+  wall(cp,cO,FL-6,cO,CT,false,z);wall(cp,cIn,FL-6,cIn,CT-.8,true,z);wall(cp,cIn,FL-6,cO,FL-6,false,z);
+  wall(cp,cO,CT,cI,CT,false,z);wall(cp,cI,CT,cI,CT-1.6,true,z);cap(cp,cI,CT-1.6,true,z);
+  CAP_TOP=CT;}
  WRAP_W=H>PER?Math.round(4096*PER/H):4096;WRAP_H=Math.round(WRAP_W*H/PER);LID_H=Math.round(LID_W*d.tW/d.tL);
- window.__tray={dims:{...d},rT,rB,H,FL,RIM_IN,IN_BOT,PER};
+ window.__tray={dims:{...d},rT,rB,H,FL,RIM_IN,IN_BOT,PER,CAP_TOP,lidType:(window.__tray||{}).lidType||'film'};
  const fm=x=>String(+x.toFixed(1)).replace('.',',');
  document.getElementById('ttl').textContent=`Паштет «Н» в лотке ${fm(d.tL)} × ${fm(d.tW)} мм`;
  const same=Object.keys(DEF_DIMS).every(k=>DEF_DIMS[k]===d[k])&&rT===16&&rB===11;
@@ -349,21 +370,21 @@ function drawLid(W,Hh,guide){
 
 // ---------- WebGL ----------
 const cv=document.getElementById('cv'),status=document.getElementById('status');
-const gl=cv.getContext('webgl',{antialias:true,alpha:true,preserveDrawingBuffer:true,premultipliedAlpha:false});
+const gl=cv.getContext('webgl',{antialias:true,alpha:true,preserveDrawingBuffer:true,premultipliedAlpha:true});
 if(!gl){status.textContent='В этом браузере недоступна 3D-графика. Откройте в Chrome, Edge или Firefox.';}
 else{
 const vs=`attribute vec3 aP;attribute vec3 aN;attribute vec2 aU;uniform mat4 uM,uV,uPr;varying vec3 vN,vP;varying vec2 vU;
 void main(){vec4 p=uM*vec4(aP,1.0);vP=p.xyz;vN=mat3(uM)*aN;vU=aU;gl_Position=uPr*uV*p;}`;
-const fs=`precision highp float;varying vec3 vN,vP;varying vec2 vU;uniform sampler2D uT;uniform bool uTx;uniform vec3 uC,uE;uniform float uG,uS;
+const fs=`precision highp float;varying vec3 vN,vP;varying vec2 vU;uniform sampler2D uT;uniform bool uTx;uniform vec3 uC,uE;uniform float uG,uS,uA;
 void main(){vec3 n=normalize(vN);vec3 v=normalize(uE-vP);if(dot(n,v)<0.0)n=-n;
 vec3 l1=normalize(vec3(-3.0,4.8,5.0)),l2=normalize(vec3(4.5,2.4,3.2)),l3=normalize(vec3(0.0,3.5,-4.0));
 vec3 b=uTx?texture2D(uT,vU).rgb:uC;vec3 lin=pow(b,vec3(2.2));
 float lt=0.36+0.46*max(dot(n,l1),0.0)+0.24*max(dot(n,l2),0.0)+0.14*max(dot(n,l3),0.0);
 float s=pow(max(dot(n,normalize(l1+v)),0.0),uS)*0.7+pow(max(dot(n,normalize(l2+v)),0.0),uS*1.4)*0.4;
-vec3 col=lin*lt+vec3(uG*s);gl_FragColor=vec4(pow(max(col,vec3(0.0)),vec3(1.0/2.2)),1.0);}`;
+vec3 col=lin*lt+vec3(uG*s);gl_FragColor=vec4(pow(max(col,vec3(0.0)),vec3(1.0/2.2)),uA);}`;
 const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));return o;};
 const prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,vs));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);gl.useProgram(prog);
-const L={};['aP','aN','aU'].forEach(k=>L[k]=gl.getAttribLocation(prog,k));['uM','uV','uPr','uT','uTx','uC','uE','uG','uS'].forEach(k=>L[k]=gl.getUniformLocation(prog,k));
+const L={};['aP','aN','aU'].forEach(k=>L[k]=gl.getAttribLocation(prog,k));['uM','uV','uPr','uT','uTx','uC','uE','uG','uS','uA'].forEach(k=>L[k]=gl.getUniformLocation(prog,k));
 const buf=(a,k=gl.ARRAY_BUFFER)=>{const b=gl.createBuffer();gl.bindBuffer(k,b);gl.bufferData(k,k===gl.ARRAY_BUFFER?new Float32Array(a):new Uint16Array(a),gl.STATIC_DRAW);return b;};
 let live=[];
 function upload(){live.forEach(p=>[p.bp,p.bn,p.bu,p.bi].forEach(b=>gl.deleteBuffer(b)));parts.forEach(p=>{p.bp=buf(p.pos);p.bn=buf(p.nor);p.bu=buf(p.uv);p.bi=buf(p.idx,gl.ELEMENT_ARRAY_BUFFER);});live=parts;}
@@ -372,31 +393,45 @@ const tex={};
 function setTex(name,src){let t=tex[name];if(!t){t=tex[name]=gl.createTexture();}
  gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
  [[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]].forEach(a=>gl.texParameteri(gl.TEXTURE_2D,a[0],a[1]));dirty=true;}
-const COL={plastic:[.95,.95,.93],inside:[.9,.9,.88]};
-const MAT={label:[.10,40],lid:[.05,30],plastic:[.22,80],inside:[.08,50]};
+const COL={plastic:[.95,.95,.93],inside:[.9,.9,.88],cap:[.86,.92,.96]};
+const MAT={label:[.10,40],lid:[.05,30],plastic:[.22,80],inside:[.08,50],cap:[.9,140]};
+const ALPHA={cap:.32};
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 function lookAt(e,t){const z=norm([e[0]-t[0],e[1]-t[1],e[2]-t[2]]),x=norm(cr([0,1,0],z)),y=cr(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1]);}
 function persp(f,a,n,fa){const t=1/Math.tan(f/2),nf=1/(n-fa);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(fa+n)*nf,-1,0,0,2*fa*n*nf,0]);}
 function mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o;}
 function rot(y,p){const c=Math.cos(y),s=Math.sin(y),cp=Math.cos(p),sp=Math.sin(p);return mul(new Float32Array([1,0,0,0,0,cp,sp,0,0,-sp,cp,0,0,0,0,1]),new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]));}
-let yaw=-.55,pitch=.38,zoom=1,auto=!matchMedia('(prefers-reduced-motion: reduce)').matches,showLid=true,dirty=true,last=0;
-const autoBtn=document.getElementById('auto'),lidBtn=document.getElementById('lidBtn');
+let yaw=-.55,pitch=.38,zoom=1,auto=!matchMedia('(prefers-reduced-motion: reduce)').matches,dirty=true,last=0;
+const autoBtn=document.getElementById('auto');
+const LIDNAME={film:'плёнка-запайка',cap:'пластиковая крышка',both:'запайка плёнкой + пластиковая крышка'};
+let lidType=(()=>{const q=new URLSearchParams(location.search).get('lid');if(LIDNAME[q])return q;try{const v=localStorage.getItem('pack.lid');if(LIDNAME[v])return v;}catch{}return 'film';})();
+let show='all',ex=0,exT=0;
+window.__tray.lidType=lidType;
 function setAuto(a){auto=a;autoBtn.textContent=a?'Пауза':'Вращать';autoBtn.setAttribute('aria-pressed',String(a));}
 setAuto(auto);
 function draw(){
  const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));
  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
  gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
- const eye=[0,.35/zoom,5.6/zoom];
- gl.uniformMatrix4fv(L.uM,false,rot(yaw,pitch));gl.uniformMatrix4fv(L.uV,false,lookAt(eye,[0,-.02,0]));gl.uniformMatrix4fv(L.uPr,false,persp(26*Math.PI/180,w/h,.1,60));gl.uniform3fv(L.uE,eye);
- for(const p of parts){if(p.lid&&!showLid)continue;
-  for(const [a,b,n] of [['aP',p.bp,3],['aN',p.bn,3],['aU',p.bu,2]]){gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(L[a]);gl.vertexAttribPointer(L[a],n,gl.FLOAT,false,0,0);}
-  const t=tex[p.mat];gl.uniform1i(L.uTx,t?1:0);gl.uniform3fv(L.uC,COL[p.mat]||[1,1,1]);gl.uniform1f(L.uG,MAT[p.mat][0]);gl.uniform1f(L.uS,MAT[p.mat][1]);
-  if(t){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(L.uT,0);}
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,p.bi);gl.drawElements(gl.TRIANGLES,p.idx.length,gl.UNSIGNED_SHORT,0);}
+ const zf=1+ex*(lidType==='both'?.38:.22)+(show==='lid'?-.1:0),eye=[0,.35/zoom*zf,5.6/zoom*zf];
+ const R0=rot(yaw,pitch);gl.uniformMatrix4fv(L.uV,false,lookAt(eye,[0,-.02,0]));gl.uniformMatrix4fv(L.uPr,false,persp(26*Math.PI/180,w/h,.1,60));gl.uniform3fv(L.uE,eye);
+ const vis={tray:show!=='lid',film:show!=='tray'&&lidType!=='cap',cap:show!=='tray'&&lidType!=='film'};
+ const gap=Math.max(18,DIMS.h*.45),off={tray:0,film:gap*ex,cap:(lidType==='both'?2:1)*gap*ex};
+ const top=Math.max(vis.film?off.film:0,vis.cap?off.cap:0),shift=show==='lid'?-LID*.55:-top/2;
+ const T=y=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,y*S,0,1]);
+ for(const pass of [0,1]){
+  if(pass){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);}
+  for(const p of parts){if(!vis[p.grp]||(ALPHA[p.mat]?1:0)!==pass)continue;
+   gl.uniformMatrix4fv(L.uM,false,mul(R0,T(off[p.grp]+shift)));gl.uniform1f(L.uA,ALPHA[p.mat]||1);
+   for(const [a,b,n] of [['aP',p.bp,3],['aN',p.bn,3],['aU',p.bu,2]]){gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(L[a]);gl.vertexAttribPointer(L[a],n,gl.FLOAT,false,0,0);}
+   const t=tex[p.mat];gl.uniform1i(L.uTx,t?1:0);gl.uniform3fv(L.uC,COL[p.mat]||[1,1,1]);gl.uniform1f(L.uG,MAT[p.mat][0]);gl.uniform1f(L.uS,MAT[p.mat][1]);
+   if(t){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(L.uT,0);}
+   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,p.bi);gl.drawElements(gl.TRIANGLES,p.idx.length,gl.UNSIGNED_SHORT,0);}
+ }
+ gl.disable(gl.BLEND);gl.depthMask(true);
  dirty=false;
 }
-function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(auto&&!drag){yaw+=dt*.45;dirty=true;}if(dirty)draw();requestAnimationFrame(loop);}
+function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(auto&&!drag){yaw+=dt*.45;dirty=true;}if(Math.abs(exT-ex)>.002){ex+=(exT-ex)*Math.min(1,dt*7);if(Math.abs(exT-ex)<.002)ex=exT;dirty=true;}if(dirty)draw();requestAnimationFrame(loop);}
 const custom={label:null,lid:null};
 function paint(kind){const big=kind==='label',W=big?WRAP_W:LID_W,Hh=big?WRAP_H:LID_H;
  if(custom[kind]){const c=document.createElement('canvas');c.width=W;c.height=Hh;c.getContext('2d').drawImage(custom[kind],0,0,W,Hh);setTex(kind,c);}
@@ -414,7 +449,12 @@ cv.addEventListener('keydown',e=>{const k={ArrowLeft:[-.15,0],ArrowRight:[.15,0]
 autoBtn.onclick=()=>setAuto(!auto);
 const VIEWS={front:[0,.18],side:[-Math.PI/2,.18],back:[Math.PI,.18],top:[0,1.45]};
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{setAuto(false);[yaw,pitch]=VIEWS[b.dataset.v];zoom=1;dirty=true;});
-lidBtn.onclick=()=>{showLid=!showLid;lidBtn.setAttribute('aria-pressed',String(!showLid));lidBtn.textContent=showLid?'Снять плёнку':'Вернуть плёнку';dirty=true;};
+const press=(sel,v,attr)=>document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===v)));
+function setLid(v){lidType=v;window.__tray.lidType=v;press('[data-lid]',v,'lid');try{localStorage.setItem('pack.lid',v);}catch{}dirty=true;dispatchEvent(new Event('traychange'));}
+function setShow(v){show=v;exT=v==='explode'?1:0;if(v!=='explode')ex=exT;press('[data-show]',v,'show');dirty=true;}
+document.querySelectorAll('[data-lid]').forEach(b=>b.onclick=()=>setLid(b.dataset.lid));
+document.querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>setShow(b.dataset.show));
+setLid(lidType);
 // сохранение файлов: в Claude — через downloads, в обычном браузере — ссылкой
 const dl=window.claude?.use?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
 async function save(name,canvas){
@@ -490,10 +530,10 @@ function calc(){
  $('capPal').textContent=`Паллета сверху: ${pf.cols} × ${pf.rows} коробов в ярусе`;
  plan($('svgBox'),bL,bW,lay,'#ffffff','#1a1a1a',12);plan($('svgPal'),pL,pW,pf,'#d9b98a','#7a5a32',2);
  const D=window.__tray.dims,fm=x=>String(+(+x).toFixed(1)).replace('.',','),smp=D.tL===120&&D.tW===85&&D.bL===100&&D.bW===70&&D.h===70&&window.__tray.rT===16&&window.__tray.rB===11;
- $('techT').innerHTML=[['Верх по бортику',`${fm(D.tL)} × ${fm(D.tW)} мм`],['Дно',`${fm(D.bL)} × ${fm(D.bW)} мм`],['Высота',`${fm(D.h)} мм`],['Радиус углов: верх / дно',`${fm(window.__tray.rT)} / ${fm(window.__tray.rB)} мм`],['Объём до края (по модели)','≈ '+Math.round(V/5)*5+' мл'],['Налив на 90 % объёма','≈ '+Math.round(V*.9/5)*5+' мл'],['Ширина бортика под запайку',smp?'≈ 5 мм (по фото)':'≈ 5 мм (принято в модели)']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+ $('techT').innerHTML=[['Верх по бортику',`${fm(D.tL)} × ${fm(D.tW)} мм`],['Дно',`${fm(D.bL)} × ${fm(D.bW)} мм`],['Высота',`${fm(D.h)} мм`],['Укупорка',({film:'плёнка-запайка',cap:'пластиковая крышка',both:'запайка + крышка'})[window.__tray.lidType]],...(window.__tray.lidType==='film'?[]:[['Высота с крышкой',`≈ ${fm(Math.round(window.__tray.CAP_TOP*2)/2)} мм`]]),['Радиус углов: верх / дно',`${fm(window.__tray.rT)} / ${fm(window.__tray.rB)} мм`],['Объём до края (по модели)','≈ '+Math.round(V/5)*5+' мл'],['Налив на 90 % объёма','≈ '+Math.round(V*.9/5)*5+' мл'],['Ширина бортика под запайку',smp?'≈ 5 мм (по фото)':'≈ 5 мм (принято в модели)']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
 }
 document.querySelectorAll('.calc input,.calc select').forEach(e=>e.addEventListener('input',calc));
-function syncTray(){const D=window.__tray.dims;V=volume();$('tL').value=D.tL;$('tW').value=D.tW;$('tH').value=D.h;calc();}
+function syncTray(){const T=window.__tray,D=T.dims;V=volume();$('tL').value=D.tL;$('tW').value=D.tW;$('tH').value=T.lidType==='film'?D.h:Math.round(T.CAP_TOP*2)/2;calc();}
 addEventListener('traychange',syncTray);syncTray();
 }
 </script>

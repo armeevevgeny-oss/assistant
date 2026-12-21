@@ -284,7 +284,8 @@ document.addEventListener('dragover',e=>e.preventDefault());document.addEventLis
 // ---------------- модели ----------------
 function sigRule(){const L=(S.sigs||[]).filter(x=>x.n.trim());if(!L.length)return '';
  return `\n\nПОДПИСЬ В ПИСЬМАХ\nСамо прощание и подпись («С уважением», имя, должность, телефон) не пиши. Последней строкой каждого письма и поручения поставь отдельной строкой метку [[Подпись: НАЗВАНИЕ]], где НАЗВАНИЕ — ровно одно из: ${L.map(x=>'«'+x.n+'»').join(', ')}. Выбирай по смыслу: новое письмо или ответ (ответ, повторное, напоминание, пересылка); коллегам внутри компании или внешним (клиенты, поставщики, подрядчики, контрагенты). Если я назвал подпись сам — бери её. Приложение подставит текст подписи.`;}
-function sysText(){const d=new Date();return S.sys+sigRule()+`\n\nСейчас: ${d.toLocaleString('ru-RU',{dateStyle:'full',timeStyle:'short'})}, часовой пояс ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`;}
+const PACK_RULE=`\n\nМАКЕТ ЛОТКА В 3D\nЕсли я прошу собрать или показать макет лотка (ванночки) в 3D, одной строкой повтори размеры и дай блок \`\`\`pack с JSON {"tL":…,"tW":…,"bL":…,"bW":…,"h":…,"rT":…,"rB":…,"lid":"…"}: tL и tW — длина и ширина верха по бортику, bL и bW — длина и ширина дна, h — высота, всё в мм. rT и rB — радиусы углов верха и дна, только если я их назвал, иначе не пиши эти поля. lid — укупорка: "film" (запайка плёнкой), "cap" (пластиковая крышка) или "both" (запайка и крышка); если я не сказал — "film". Если не хватает размеров верха, дна или высоты — спроси и блок не давай. Дно должно быть хотя бы на 8 мм меньше верха и по длине, и по ширине, иначе предупреди. Приложение само сделает кнопку «Открыть макет в 3D».`;
+function sysText(){const d=new Date();return S.sys+sigRule()+PACK_RULE+`\n\nСейчас: ${d.toLocaleString('ru-RU',{dateStyle:'full',timeStyle:'short'})}, часовой пояс ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`;}
 function asClaude(){return chat.filter(m=>!m.error).map(m=>{if(m.role==='assistant')return{role:'assistant',content:m.text||'—'};
  const c=[];(m.att||[]).forEach(a=>{if(a.lost)c.push({type:'text',text:`[Файл «${a.name}» был в чате раньше, но после перезагрузки недоступен]`});
   else if(a.kind==='image')c.push({type:'image',source:{type:'base64',media_type:a.mime,data:a.data}});
@@ -384,7 +385,7 @@ async function openMail(m,el){
 $('mailX').onclick=()=>$('mailDlg').close();
 $('mGo').onclick=async()=>{const b=$('mGo');b.disabled=true;$('mStat').textContent='Отправляю…';
  const clone=clean(mailEl);
- const text=withSig(mailMsg).replace(/^\s*\**Тема:.*\n?/m,'').replace(/```[\s\S]*?```/g,'[см. вложение]').trim();
+ const text=withSig(mailMsg).replace(/^\s*\**Тема:.*\n?/m,'').replace(/```pack\s*\n([\s\S]*?)```/g,(_,j)=>{try{const o=JSON.parse(j);return 'Макет в 3D: '+new URL('pack.html?dims='+[o.tL,o.tW,o.bL,o.bW,o.h].concat(o.rT!=null&&o.rB!=null?[o.rT,o.rB]:[]).join('x')+(o.lid?'&lid='+o.lid:''),location.href).href;}catch{return '';}}).replace(/```[\s\S]*?```/g,'[см. вложение]').trim();
  try{const r=await fetch(S.mailUrl,{method:'POST',headers:{'content-type':'application/json','x-app-token':S.mailTok},body:JSON.stringify({subject:$('mSubj').value.trim(),text,html:'<div style="font-family:Arial,sans-serif">'+clone.innerHTML+'</div>',attachments:mailAtt})});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||('ошибка '+r.status));
   mailMsg.sent=Date.now();saveChat();$('mailDlg').close();draw();}
@@ -397,9 +398,11 @@ function fileButtons(box){
    add('Событие в календарь (.ics)',()=>dl(`sobytie-${stamp()}-${i+1}.ics`,new Blob([ics.replace(/\r?\n/g,'\r\n')],{type:'text/calendar'})));}
   if(lang==='csv'){add('Скачать .csv',()=>dl(`tablica-${stamp()}.csv`,new Blob(['\ufeff'+txt],{type:'text/csv'})));
    add('Скачать .xlsx',async b=>{try{await lib(XLSX_URL);const rows=txt.trim().split(/\r?\n/).map(r=>r.split(';'));const ws=XLSX.utils.aoa_to_sheet(rows.map(r=>r.map(v=>{const n=Number(v.replace(',','.').replace(/\s/g,''));return v!==''&&isFinite(n)?n:v;})));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Лист1');XLSX.writeFile(wb,`tablica-${stamp()}.xlsx`);}catch(e){b.textContent='Ошибка: '+e.message;}});}
+  if(lang==='pack'){try{const j=JSON.parse(txt),dims=[j.tL,j.tW,j.bL,j.bW,j.h].concat(j.rT!=null&&j.rB!=null?[j.rT,j.rB]:[]);
+    if(dims.every(v=>+v>0||v===0)){const u='pack.html?pwa=1&dims='+dims.join('x')+(['film','cap','both'].includes(j.lid)?'&lid='+j.lid:'');add('Открыть макет в 3D',()=>{location.href=u;});}}catch{}}
   if(lang==='slides')add('Собрать презентацию (.pptx)',async b=>{try{const p=await makePptx(txt);await p.writeFile({fileName:`prezentaciya-${stamp()}.pptx`});}catch(e){b.textContent='Ошибка: '+e.message;}});
   const pre=code.parentElement,box=document.createElement('div');box.className='code';const h=document.createElement('div');h.className='code-h';
-  h.innerHTML='<span>'+esc({ics:'Событие календаря',csv:'Таблица',slides:'Презентация'}[lang]||lang||'Текст')+'</span>';h.append(cpyBtn(()=>txt));
+  h.innerHTML='<span>'+esc({ics:'Событие календаря',csv:'Таблица',slides:'Презентация',pack:'Макет лотка · размеры'}[lang]||lang||'Текст')+'</span>';h.append(cpyBtn(()=>txt));
   pre.before(box);box.append(h,pre);if(bar.children.length)box.before(bar);});
 }
 const IC={copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>',
@@ -434,6 +437,7 @@ const CMDS=[['Сводка голосовых','Вот голосовые от �
  ['В календарь','Запланируй три контрольные точки по снижению брака на ближайшие три недели, с напоминанием за день.'],
  ['Запрос КП на китайском','Подготовь запрос КП китайскому поставщику на ПЭТ-лист 0,5 мм для термоформовки: условный объём, условия поставки, сроки, образцы и сертификаты. Китайский текст, русская версия и обратный перевод.'],
  ['Слайды','Из проверенной таблицы дай Парето по причинам простоев и сделай 5 слайдов для директора.'],
+ ['Макет лотка','Собери макет лотка: верх по бортику 180 на 130, дно 150 на 100, высота 45 мм, радиус углов верха 20, дна 14. Запайка плёнкой и пластиковая крышка.'],
  ['Можно ли загружать?','У меня документ: [опишите словами, что в нём]. Можно ли с ним работать здесь?']];
 function draw(){
  const L=$('list');
