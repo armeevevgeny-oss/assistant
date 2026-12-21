@@ -153,6 +153,7 @@ dialog::backdrop{background:#0008}
    <label>Модель расшифровки голоса<input id="mS" type="text"></label>
    <label>Максимум токенов в ответе<input id="mT" type="number" min="256" step="1" inputmode="numeric"></label>
   </div>
+  <label>Модель картинок (оформление в 3D)<input id="mI" type="text"></label>
   <div class="two">
    <label>Адрес отправки почты (Netlify)<input id="mailUrl" type="url" placeholder="https://….netlify.app/.netlify/functions/send"></label>
    <label>Ключ отправки<input id="mailTok" type="password" autocomplete="off"></label>
@@ -218,7 +219,7 @@ const SYS=`Ты — личный ассистент руководителя в 
 - Таблица: блок \`\`\`csv, разделитель «;», первая строка — заголовки.
 - Презентация: блок \`\`\`slides с JSON {"title":"…","slides":[{"title":"вывод слайда","bullets":["…"],"notes":"…"}]}, 5–7 слайдов.
 Не пиши, какая ты модель, и не считай стоимость — это делает приложение.`;
-const DEF={mode:'auto',kA:'',kO:'',mA:'claude-opus-5-5',mO:'gpt-6-sol',mS:'gpt-4o-mini-transcribe',mT:8000,sp:0.003,mailUrl:'',mailTok:'',
+const DEF={mode:'auto',kA:'',kO:'',mA:'claude-opus-5-5',mO:'gpt-6-sol',mS:'gpt-4o-mini-transcribe',mI:'gpt-image-2.5-flare',mT:8000,sp:0.003,mailUrl:'',mailTok:'',
  sigs:[{n:'Новое · внешним',t:'С уважением,\n[Имя Фамилия]\n[Должность]\n[Компания]\nТел.: [+7 …] · [сайт]'},
   {n:'Новое · коллегам',t:'С уважением,\n[Имя Фамилия]\n[Должность], вн. [номер]'},
   {n:'Ответ · внешним',t:'С уважением,\n[Имя Фамилия]\n[Должность], [Компания]'},
@@ -284,11 +285,11 @@ document.addEventListener('dragover',e=>e.preventDefault());document.addEventLis
 // ---------------- модели ----------------
 function sigRule(){const L=(S.sigs||[]).filter(x=>x.n.trim());if(!L.length)return '';
  return `\n\nПОДПИСЬ В ПИСЬМАХ\nСамо прощание и подпись («С уважением», имя, должность, телефон) не пиши. Последней строкой каждого письма и поручения поставь отдельной строкой метку [[Подпись: НАЗВАНИЕ]], где НАЗВАНИЕ — ровно одно из: ${L.map(x=>'«'+x.n+'»').join(', ')}. Выбирай по смыслу: новое письмо или ответ (ответ, повторное, напоминание, пересылка); коллегам внутри компании или внешним (клиенты, поставщики, подрядчики, контрагенты). Если я назвал подпись сам — бери её. Приложение подставит текст подписи.`;}
-const PACK_RULE=`\n\nМАКЕТ ЛОТКА В 3D\nЕсли я прошу собрать или показать макет лотка (ванночки) или стакана в 3D, одной строкой повтори, что собираешь, и дай блок \`\`\`pack с JSON. Для стакана: {"shape":"cup","tD":диаметр верха по бортику,"bD":диаметр дна,"h":высота} и те же необязательные поля, кроме rT и rB. Для лотка обязательные поля (мм): tL, tW — длина и ширина верха по бортику; bL, bW — длина и ширина дна; h — высота. Необязательные — только если я их назвал: rT, rB — радиусы углов верха и дна; rim — ширина бортика; lid — укупорка: "film" (запайка плёнкой, по умолчанию), "cap" (пластиковая крышка), "both" (запайка и крышка); capH — высота крышки над бортиком; skirt — глубина юбки крышки; panel — панель крышки: "in" (утоплена), "flat" (плоская), "dome" (купол); look — вид деталей: {"tray":"#hex цвет пластика ванночки","wall":"print" (с этикеткой) или "none" (без этикетки),"film":"print" (с печатью) или "color","filmColor":"#hex","cap":"clear" (прозрачная), "color" или "print" (с рисунком),"capColor":"#hex"}. Цвета, названные словами, переводи в #hex. Если не хватает верха, дна или высоты — спроси и блок не давай. Дно не может быть шире верха. Рисунки и надписи по словам пока не делаются: если я их прошу, скажи, что картинку нужно загрузить в 3D кнопкой «Рисунок крышки» или «Развёртка стенок». Приложение само сделает кнопку «Открыть макет в 3D».`;
+const PACK_RULE=`\n\nМАКЕТ ЛОТКА В 3D\nЕсли я прошу собрать или показать макет лотка (ванночки) или стакана в 3D, одной строкой повтори, что собираешь, и дай блок \`\`\`pack с JSON. Для стакана: {"shape":"cup","tD":диаметр верха по бортику,"bD":диаметр дна,"h":высота} и те же необязательные поля, кроме rT и rB. Для лотка обязательные поля (мм): tL, tW — длина и ширина верха по бортику; bL, bW — длина и ширина дна; h — высота. Необязательные — только если я их назвал: rT, rB — радиусы углов верха и дна; rim — ширина бортика; lid — укупорка: "film" (запайка плёнкой, по умолчанию), "cap" (пластиковая крышка), "both" (запайка и крышка); capH — высота крышки над бортиком; skirt — глубина юбки крышки; panel — панель крышки: "in" (утоплена), "flat" (плоская), "dome" (купол); look — вид деталей: {"tray":"#hex цвет пластика ванночки","wall":"print" (с этикеткой) или "none" (без этикетки),"film":"print" (с печатью) или "color","filmColor":"#hex","cap":"clear" (прозрачная), "color" или "print" (с рисунком),"capColor":"#hex"}. Цвета, названные словами, переводи в #hex. Если не хватает верха, дна или высоты — спроси и блок не давай. Дно не может быть шире верха. Если я прошу оформление (бренд, что нарисовать, надписи), добавь поле art: {\"brand\":\"бренд\",\"product\":\"название продукта\",\"sub\":\"короткая подпись под названием\",\"weight\":\"вес или объём\",\"wall\":\"что нарисовать на стенках — подробно, по-русски, только изображение без текста\",\"top\":\"что нарисовать на плёнке и крышке, или пустая строка, если там без картинок\",\"lidText\":\"надпись на плёнке и крышке\",\"style\":\"стиль и цвета\",\"on\":[\"wall\",\"film\",\"cap\"] — куда наносить],\"q\":\"low|medium|high\" — качество, по умолчанию medium}. Надписи и логотип ставит приложение, в wall и top текст не пиши. Если сказано «только бренд без картинок» для крышки — top пустой. Картинки рисует OpenAI за деньги (обычно до нескольких десятков центов за картинку) — один раз напомни об этом. Приложение само сделает кнопку «Открыть макет в 3D».`;
 function packUrl(j){const cup=j.shape==='cup',dims=cup?[j.tD,j.bD,j.h]:[j.tL,j.tW,j.bL,j.bW,j.h].concat(j.rT!=null&&j.rB!=null?[j.rT,j.rB]:[]);if(!dims.every(v=>+v>0))return null;
  const q=new URLSearchParams({dims:dims.join('x')});if(cup)q.set('shape','cup');if(['film','cap','both'].includes(j.lid))q.set('lid',j.lid);
  for(const k of ['rim','capH','skirt'])if(j[k]!=null&&+j[k]>=0)q.set(k,+j[k]);if(['in','flat','dome'].includes(j.panel))q.set('panel',j.panel);
- if(j.look&&typeof j.look==='object')q.set('look',JSON.stringify(j.look));return 'pack.html?'+q.toString();}
+ if(j.look&&typeof j.look==='object')q.set('look',JSON.stringify(j.look));if(j.art&&typeof j.art==='object')q.set('art',JSON.stringify(j.art));return 'pack.html?'+q.toString();}
 function sysText(){const d=new Date();return S.sys+sigRule()+PACK_RULE+`\n\nСейчас: ${d.toLocaleString('ru-RU',{dateStyle:'full',timeStyle:'short'})}, часовой пояс ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`;}
 function asClaude(){return chat.filter(m=>!m.error).map(m=>{if(m.role==='assistant')return{role:'assistant',content:m.text||'—'};
  const c=[];(m.att||[]).forEach(a=>{if(a.lost)c.push({type:'text',text:`[Файл «${a.name}» был в чате раньше, но после перезагрузки недоступен]`});
@@ -442,6 +443,7 @@ const CMDS=[['Сводка голосовых','Вот голосовые от �
  ['Слайды','Из проверенной таблицы дай Парето по причинам простоев и сделай 5 слайдов для директора.'],
  ['Макет лотка','Собери макет лотка: верх по бортику 180 на 130, дно 150 на 100, высота 45 мм, радиус углов верха 20, дна 14, бортик 6 мм. Запайка плёнкой и пластиковая крышка красного цвета, плоская, 8 мм над бортиком. Ванночка чёрная.'],
  ['Макет стакана','Собери макет стакана: верх диаметр 95, дно 70, высота 110 мм, бортик 4 мм. Только пластиковая крышка с куполом, белая. Стакан белый, этикетка с печатью.'],
+ ['Оформление ИИ','Собери макет стакана: верх 95, дно 70, высота 110, запайка и белая крышка. Примерь бренд Виола: на стенках крупно и красиво лисички в сметане с зеленью, название «Лисички в сметане», 400 г. На крышке надпись «+30% объёма бесплатно» и только бренд, без картинок.'],
  ['Можно ли загружать?','У меня документ: [опишите словами, что в нём]. Можно ли с ним работать здесь?']];
 function draw(){
  const L=$('list');
@@ -464,7 +466,7 @@ function toggleTpl(open){$('tpl').hidden=!open;$('tplBtn').setAttribute('aria-ex
 $('tplBtn').onclick=()=>toggleTpl($('tpl').hidden);
 
 // ---------------- настройки ----------------
-const F=['kA','kO','mA','mO','mS','mT','sp','sys','mailUrl','mailTok'];
+const F=['kA','kO','mA','mO','mS','mI','mT','sp','sys','mailUrl','mailTok'];
 function sigRow(x){const d=document.createElement('div');d.className='sig';d.innerHTML=`<div class="h"><input type="text" class="sn" aria-label="Название подписи" placeholder="Например: Новое · внешним"><button type="button" aria-label="Удалить подпись">Удалить</button></div><textarea class="st" aria-label="Текст подписи" spellcheck="false"></textarea>`;
  d.querySelector('.sn').value=x.n;d.querySelector('.st').value=x.t;d.querySelector('button').onclick=()=>d.remove();$('sigs').append(d);}
 function fill(src){F.forEach(k=>$(k).value=src[k]);$('pr').value=JSON.stringify(src.pr,null,1);$('chk').textContent='';$('sigs').innerHTML='';(src.sigs||[]).forEach(sigRow);}

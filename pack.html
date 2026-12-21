@@ -97,6 +97,15 @@ small{display:block;color:var(--sub);font-size:13px;margin-top:8px}
 .lk .hint{font-size:13px;color:var(--sub)}
 #dimsCard.cup .rr{display:none}
 #dimsCard.cup .ro,#dimsCard.cup #hW{visibility:hidden}
+.af{display:grid;gap:10px}
+.af label{display:grid;gap:4px;font-size:14px;color:var(--sub)}
+.af input[type=text],.af textarea,.af select{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+.af textarea{resize:vertical}
+.af .lg{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.af .lg input[type=color]{width:44px;height:40px;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.af .ck{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:15px}
+.af .ck label{display:flex;gap:6px;align-items:center;color:var(--ink)}
+.hint{font-size:13px;color:var(--sub)}
 button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
 </style>
 <aside>
@@ -121,6 +130,25 @@ button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
   <div class="row"><button id="dApply" class="pri">Применить</button><button id="dReset">Как у образца</button></div>
   <div id="dErr" role="alert" style="color:var(--acc);font-size:15px"></div>
   <small class="rr">Радиус углов можно оставить пустым — тогда он подбирается пропорционально размеру, как у образца (подсказка в поле). 1 мм — почти прямой угол. Модель упрощённая: бортик 5 мм, стенки ровно сужаются от верха к дну. Калькулятор и таблица для технолога ниже пересчитаются. Оформление растянется под новую форму.</small>
+ </div>
+ <div class="card" id="artCard">
+  <h2>Оформление с ИИ</h2>
+  <div class="af">
+   <label>Бренд<input id="aBrand" type="text" placeholder="например: Мясная лавка «Н»"></label>
+   <div class="lg"><label class="btn" for="aLogo">Логотип бренда<input type="file" id="aLogo" accept="image/*"></label><input type="color" id="aColor" aria-label="Фирменный цвет бренда" title="Фирменный цвет"><span id="aLogoSt" class="hint">логотипа нет — бренд будет надписью</span></div>
+   <label>Название продукта<input id="aProd" type="text" placeholder="Паштет"></label>
+   <label>Подпись под названием<input id="aSub" type="text" placeholder="мясной · нежный"></label>
+   <label>Вес или объём<input id="aWeight" type="text" placeholder="300 г"></label>
+   <label>Что нарисовать на стенках<textarea id="aWall" rows="2" placeholder="лисички в сметане с зеленью, крупно, аппетитно"></textarea></label>
+   <label>Что нарисовать на плёнке и крышке (пусто — без картинки)<textarea id="aTop" rows="2" placeholder="вид сверху на тарелку с …"></textarea></label>
+   <label>Надпись на плёнке и крышке<input id="aLid" type="text" placeholder="+30% объёма бесплатно"></label>
+   <label>Стиль и цвета<input id="aStyle" type="text" placeholder="светлый, натуральный, зелёный и кремовый"></label>
+   <div class="ck"><span>Нанести на:</span><label><input type="checkbox" id="aOnWall" checked> стенки</label><label><input type="checkbox" id="aOnFilm" checked> плёнку</label><label><input type="checkbox" id="aOnCap" checked> крышку</label></div>
+   <label>Качество картинок<select id="aQ"><option value="low">черновое — дешевле и быстрее</option><option value="medium" selected>среднее</option><option value="high">высокое — дороже и дольше</option></select></label>
+  </div>
+  <div class="row"><button id="aGo" class="pri">Нарисовать</button><button id="aText">Обновить только надписи</button><button id="aOff">Вернуть пример</button></div>
+  <div id="aSt" aria-live="polite" style="font-size:15px"></div>
+  <small>Картинки рисует OpenAI по ключу из настроек ассистента (откройте 3D из ассистента). Надписи и логотип ставит само приложение — без ошибок в буквах. Логотип и фирменный цвет хранятся только на этом устройстве. Брендовые материалы клиента — только с его согласия.</small>
  </div>
  <div class="card" id="lookCard">
   <h2>Вид деталей</h2>
@@ -486,9 +514,11 @@ function draw(){
  dirty=false;
 }
 function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(auto&&!drag){yaw+=dt*.45;dirty=true;}if(Math.abs(exT-ex)>.002){ex+=(exT-ex)*Math.min(1,dt*7);if(Math.abs(exT-ex)<.002)ex=exT;dirty=true;}if(dirty)draw();requestAnimationFrame(loop);}
+let ART={on:false,parts:['label','lid','cap'],q:'medium'},AIMG={wall:null,top:null},BRAND={logo:null,color:null};
 const custom={label:null,lid:null,cap:null};
 function paint(kind){const big=kind==='label',W=big?WRAP_W:LID_W,Hh=big?WRAP_H:kind==='cap'?Math.round(LID_W*CAP_D/CAP_W):LID_H;
  if(custom[kind]){const c=document.createElement('canvas');c.width=W;c.height=Hh;c.getContext('2d').drawImage(custom[kind],0,0,W,Hh);setTex(kind,c);}
+ else if(ART.on&&ART.parts.includes(kind))setTex(kind,artDraw(kind,W,Hh));
  else setTex(kind,big?drawWrap(W,Hh,false):drawLid(W,Hh,false));}
 function sample(){custom.label=custom.lid=custom.cap=null;paint('label');paint('lid');paint('cap');}
 sample();status.textContent='';requestAnimationFrame(loop);
@@ -563,7 +593,115 @@ document.getElementById('cTray').oninput=e=>setLook({tray:e.target.value});
 document.getElementById('cFilm').oninput=e=>setLook({filmColor:e.target.value,film:'color'});
 document.getElementById('cCap').oninput=e=>setLook({capColor:e.target.value,cap:'color'});
 lookUI();
-window.__applyDims=applyDims;window.__setLook=setLook;
+// ---------- оформление с ИИ ----------
+const idb=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('pack3d',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));
+ return{async get(k){try{const db=await open();return await new Promise(res=>{const t=db.transaction('kv').objectStore('kv').get(k);t.onsuccess=()=>res(t.result);t.onerror=()=>res(undefined);});}catch{return undefined;}},
+  async set(k,v){try{const db=await open();await new Promise(res=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>res();});}catch{}}};})();
+const $a=id=>document.getElementById(id);
+const AF={brand:'aBrand',product:'aProd',sub:'aSub',weight:'aWeight',wall:'aWall',top:'aTop',lidText:'aLid',style:'aStyle'};
+const artKey=s=>{let h=5381;for(const ch of s)h=((h<<5)+h+ch.charCodeAt(0))|0;return 'art:'+(h>>>0).toString(36);};
+function readArt(){const a={...ART};for(const k in AF)a[k]=$a(AF[k]).value.trim();a.q=$a('aQ').value;a.parts=[['aOnWall','label'],['aOnFilm','lid'],['aOnCap','cap']].filter(x=>$a(x[0]).checked).map(x=>x[1]);return a;}
+function fillArt(a){for(const k in AF)$a(AF[k]).value=a[k]||'';$a('aQ').value=a.q||'medium';const P=a.parts||['label','lid','cap'];$a('aOnWall').checked=P.includes('label');$a('aOnFilm').checked=P.includes('lid');$a('aOnCap').checked=P.includes('cap');}
+const aSt=(t,bad)=>{$a('aSt').innerHTML=bad?'<span style="color:var(--acc)">'+t+'</span>':t;};
+// бренд: логотип и цвет на устройстве
+const bKey=n=>'brand:'+String(n||'').trim().toLowerCase();
+async function loadBrand(){const b=await idb.get(bKey($a('aBrand').value));BRAND={logo:null,color:null};
+ if(b){BRAND.color=b.color||null;if(b.logo)try{BRAND.logo=await createImageBitmap(b.logo);}catch{}}
+ $a('aLogoSt').textContent=BRAND.logo?'логотип сохранён на устройстве':'логотипа нет — бренд будет надписью';if(BRAND.color)$a('aColor').value=BRAND.color;}
+$a('aBrand').addEventListener('change',()=>loadBrand().then(()=>{if(ART.on)repaintArt();}));
+$a('aLogo').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!$a('aBrand').value.trim()){aSt('Сначала впишите название бренда',true);return;}
+ const old=await idb.get(bKey($a('aBrand').value))||{};await idb.set(bKey($a('aBrand').value),{...old,logo:f});await loadBrand();aSt('Логотип сохранён на этом устройстве');if(ART.on)repaintArt();};
+$a('aColor').oninput=async e=>{if(!$a('aBrand').value.trim())return;const old=await idb.get(bKey($a('aBrand').value))||{};await idb.set(bKey($a('aBrand').value),{...old,color:e.target.value});BRAND.color=e.target.value;if(ART.on)repaintArt();};
+// цвета из картинки
+function avgColor(img,edge){const c=document.createElement('canvas');c.width=c.height=24;const x=c.getContext('2d');x.drawImage(img,0,0,24,24);const d=x.getImageData(0,0,24,24).data;let r=0,g=0,b=0,n=0,px=[];
+ for(let i=0;i<24;i++)for(let j=0;j<24;j++){const k=(j*24+i)*4;px.push([d[k],d[k+1],d[k+2]]);if(!edge||i<2||j<2||i>21||j>21){r+=d[k];g+=d[k+1];b+=d[k+2];n++;}}
+ return{avg:[r/n,g/n,b/n],px};}
+const toHex=a=>'#'+a.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+const lum=a=>(.2126*a[0]+.7152*a[1]+.0722*a[2])/255;
+function palette(){let bg=[246,240,228],acc=[35,70,58];
+ if(AIMG.wall){const e=avgColor(AIMG.wall,true);bg=e.avg.map(v=>v+(255-v)*.35);const dark=e.px.sort((a,b)=>lum(a)-lum(b)).slice(0,120);acc=[0,1,2].map(i=>dark.reduce((s,p)=>s+p[i],0)/dark.length*.8);}
+ if(BRAND.color){const h=BRAND.color;acc=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));}
+ const ink=lum(bg)>.55?'#22201c':'#ffffff',onAcc=lum(acc)>.6?'#22201c':'#ffffff';return{bg:toHex(bg),acc:toHex(acc),ink,onAcc};}
+function fitFont(c,text,maxW,size,weight,fam){let s=size;c.font=`${weight} ${s}px ${fam}`;while(s>6&&c.measureText(text).width>maxW){s*=.92;c.font=`${weight} ${s}px ${fam}`;}return s;}
+function cover(c,img,x,y,w,h,fade){const o=document.createElement('canvas');o.width=Math.max(1,Math.round(w));o.height=Math.max(1,Math.round(h));const g=o.getContext('2d');
+ const k=Math.max(w/img.width,h/img.height),iw=img.width*k,ih=img.height*k;g.drawImage(img,(w-iw)/2,(h-ih)/2,iw,ih);
+ if(fade){g.globalCompositeOperation='destination-in';const gr=g.createLinearGradient(0,0,w,0);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(fade,'#000');gr.addColorStop(1-fade,'#000');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);}
+ c.drawImage(o,x,y);}
+function brandMark(c,cx,cy,h,maxW,col){if(BRAND.logo){const k=Math.min(h/BRAND.logo.height,maxW/BRAND.logo.width);const w=BRAND.logo.width*k,hh=BRAND.logo.height*k;c.drawImage(BRAND.logo,cx-w/2,cy-hh/2,w,hh);return;}
+ const t=(ART.brand||'').toUpperCase();if(!t)return;c.fillStyle=col;c.textAlign='center';c.textBaseline='middle';fitFont(c,t,maxW,h*.55,'700','Arial,Helvetica,sans-serif');c.fillText(t,cx,cy);}
+function artWrap(W,Hh){const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const c=cv.getContext('2d'),P=palette(),X=u=>u*W,Y=mm=>mm/66*Hh;
+ const top=Y(2.5),bot=Y(63.5),band=Y(47);
+ c.fillStyle='#fff';c.fillRect(0,0,W,Hh);c.fillStyle=P.bg;c.fillRect(0,top,W,bot-top);c.fillStyle=P.acc;c.fillRect(0,band,W,bot-band);
+ const fr=PANEL.front,fx=X(fr[0]),fw=X(fr[1])-fx,sw=X(PANEL.left[1])-X(PANEL.left[0]),f=Math.min(1,fw/Hh/1.25);
+ if(AIMG.wall){const ext=fw*.22;cover(c,AIMG.wall,fx-ext,top,fw+ext*2,band-top,.16);}
+ c.textAlign='left';c.textBaseline='alphabetic';
+ // фронт
+ brandMark(c,fx+fw*.24,Y(10.5),Y(13)*f,fw*.44,P.ink);
+ if(ART.product){c.fillStyle=P.onAcc;fitFont(c,ART.product,fw*.9,Y(7)*f*1.2,'700','Georgia,"DejaVu Serif",serif');c.textAlign='center';c.fillText(ART.product,fx+fw/2,Y(54.5));}
+ if(ART.sub){c.fillStyle=P.onAcc;fitFont(c,ART.sub,fw*.62,Y(3.6)*f*1.2,'400','Arial,Helvetica,sans-serif');c.textAlign='left';c.fillText(ART.sub,fx+fw*.05,Y(60.8));}
+ if(ART.weight){c.fillStyle=P.onAcc;c.textAlign='right';fitFont(c,ART.weight,fw*.3,Y(4.6)*f*1.2,'700','Arial,Helvetica,sans-serif');c.fillText(ART.weight,fx+fw*.95,Y(61));}
+ // бока
+ for(const s of [PANEL.left,PANEL.right]){const x=(X(s[0])+X(s[1]))/2,w=X(s[1])-X(s[0]);brandMark(c,x,Y(17),Y(14),w*.85,P.ink);
+  if(ART.product){c.fillStyle=P.onAcc;c.textAlign='center';fitFont(c,ART.product,w*.9,Y(5.5),'700','Georgia,"DejaVu Serif",serif');c.fillText(ART.product,x,Y(56.5));}}
+ // зад: состав и штрихкод
+ const bx=X(PANEL.back2[0])+Y(3);c.fillStyle=P.ink;c.textAlign='left';c.font=`700 ${Y(3.4)}px Arial,Helvetica,sans-serif`;c.fillText('Состав',bx,Y(10));
+ c.globalAlpha=.35;for(let i=0;i<6;i++)c.fillRect(bx,Y(13+i*4.2),Y(i%2?22:26),Y(1.3));c.globalAlpha=1;
+ const ex=X(PANEL.back1[1])-Y(28);c.setLineDash([Y(1.2),Y(1)]);c.strokeStyle=P.ink;c.lineWidth=Y(.4);c.strokeRect(ex,Y(10),Y(22),Y(15));c.setLineDash([]);
+ c.fillStyle=P.onAcc;c.font=`${Y(2.8)}px Arial,Helvetica,sans-serif`;c.fillText('Демонстрационный макет',bx,Y(56));
+ return cv;}
+function artTop(W,Hh,isCap){const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const c=cv.getContext('2d'),P=palette(),mm=W/(isCap?CAP_W:DIMS.tL),cupS=DIMS.shape==='cup';
+ c.fillStyle=P.bg;c.fillRect(0,0,W,Hh);
+ if(AIMG.top){cover(c,AIMG.top,0,0,W,Hh,0);c.fillStyle='rgba(0,0,0,.18)';c.fillRect(0,0,W,Hh);}
+ const ix=mm*7,rad=Math.max(mm*2,(RIM_OUT.r-4)*mm);c.strokeStyle=P.acc;c.lineWidth=mm*2.2;c.beginPath();c.roundRect(ix,ix,W-ix*2,Hh-ix*2,rad);c.stroke();
+ const ink=AIMG.top?'#ffffff':P.ink,inner=cupS?Math.min(W,Hh)*.62:W*.7;
+ brandMark(c,W/2,Hh*.3,Hh*.2,inner*.8,ink);
+ if(ART.product){c.fillStyle=ink;c.textAlign='center';c.textBaseline='alphabetic';fitFont(c,ART.product,inner,Hh*.12,'700','Georgia,"DejaVu Serif",serif');if(AIMG.top){c.shadowColor='rgba(0,0,0,.5)';c.shadowBlur=mm*2;}c.fillText(ART.product,W/2,Hh*.56);c.shadowBlur=0;}
+ if(ART.lidText){const t=ART.lidText;c.font=`700 ${Hh*.075}px Arial,Helvetica,sans-serif`;const s=fitFont(c,t,inner*.9,Hh*.075,'700','Arial,Helvetica,sans-serif'),tw=c.measureText(t).width,ph=s*1.7,pw=tw+s*1.6;
+  c.fillStyle=P.acc;c.beginPath();c.roundRect(W/2-pw/2,Hh*.68,pw,ph,ph/2);c.fill();c.fillStyle=P.onAcc;c.textBaseline='middle';c.fillText(t,W/2,Hh*.68+ph/2);}
+ return cv;}
+function artDraw(kind,W,Hh){return kind==='label'?artWrap(W,Hh):artTop(W,Hh,kind==='cap');}
+function repaintArt(){paint('label');paint('lid');paint('cap');}
+async function genImage(prompt,q){let S={};try{S=JSON.parse(localStorage.getItem('mua.settings')||'{}');}catch{}
+ if(!S.kO)throw Error('нет ключа OpenAI. Откройте «Упаковка 3D» из ассистента, где ключ вписан в настройках');
+ const model=S.mI||'gpt-image-2.5-flare',ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),240000);
+ try{const r=await fetch('https://api.openai.com/v1/images/generations',{method:'POST',signal:ctl.signal,headers:{Authorization:'Bearer '+S.kO,'content-type':'application/json'},body:JSON.stringify({model,prompt,size:'1536x1024',quality:q,n:1})});
+  const t=await r.text();let j={};try{j=JSON.parse(t);}catch{}
+  if(!r.ok)throw Error(((j.error&&j.error.message)||t.slice(0,160)||('ошибка '+r.status))+' ('+r.status+')');
+  const b64=j.data&&j.data[0]&&j.data[0].b64_json;if(!b64)throw Error('OpenAI не вернул картинку');
+  const bin=atob(b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+  const u=j.usage||{},d=u.input_tokens_details||{},pr=(S.ipr&&S.ipr[model])||{text:5,image:8,out:30};
+  const cost=u.output_tokens!=null?(((d.text_tokens??u.input_tokens??0)*pr.text+(d.image_tokens||0)*pr.image+u.output_tokens*pr.out)/1e6):null;
+  return{blob:new Blob([u8],{type:'image/png'}),cost,model};}
+ catch(e){if(e.name==='AbortError')throw Error('OpenAI не ответил за 4 минуты');if(e instanceof TypeError)throw Error('нет связи с OpenAI');throw e;}
+ finally{clearTimeout(tm);}}
+const wallPrompt=a=>`Иллюстрация для этикетки пищевой упаковки: ${a.wall}. ${a.style?'Стиль и цвета: '+a.style+'. ':''}Горизонтальная композиция, главный объект по центру и занимает около 70% кадра, аппетитно, высокая детализация. Фон спокойный, однотонный, светлый, плавно уходит к краям. Никакого текста, букв, цифр, логотипов, упаковки, рамок и водяных знаков.`;
+const topPrompt=a=>`Вид строго сверху для печати на крышке пищевой упаковки: ${a.top}. ${a.style?'Стиль и цвета: '+a.style+'. ':''}Главный объект по центру, края кадра спокойные. Никакого текста, букв, цифр, логотипов, упаковки и рамок.`;
+function applyArtLook(){const ch={};if(ART.parts.includes('label'))ch.wall='print';if(ART.parts.includes('lid'))ch.film='print';if(ART.parts.includes('cap'))ch.cap='print';setLook(ch);}
+function activate(a){ART={...a,on:true};custom.label=custom.lid=custom.cap=null;try{localStorage.setItem('pack.art',JSON.stringify(ART));}catch{}applyArtLook();repaintArt();}
+async function runArt(a,key){
+ if(!a.wall&&!a.top){activate(a);aSt('Картинки не заказаны — нанесены только надписи и бренд.');return;}
+ const jobs=[];if(a.wall&&a.parts.includes('label'))jobs.push(['wall',wallPrompt(a)]);if(a.top&&(a.parts.includes('lid')||a.parts.includes('cap')))jobs.push(['top',topPrompt(a)]);
+ $a('aGo').disabled=true;const t0=Date.now(),tick=setInterval(()=>aSt(`Рисую ${jobs.length===2?'две картинки':'картинку'}… ${Math.round((Date.now()-t0)/1000)} с`),1000);
+ try{const res=await Promise.all(jobs.map(j=>genImage(j[1],a.q)));AIMG={wall:null,top:null};const store={};
+  for(let i=0;i<jobs.length;i++){AIMG[jobs[i][0]]=await createImageBitmap(res[i].blob);store[jobs[i][0]]=res[i].blob;}
+  await idb.set(key,store);await idb.set('art:last',{key,store});activate(a);
+  const cost=res.reduce((s,r)=>r.cost==null?NaN:s+r.cost,0);
+  aSt(`Готово: ${jobs.length} ${jobs.length===1?'картинка':'картинки'} · ${res[0].model} · ${isNaN(cost)?'стоимость смотрите в кабинете OpenAI':'$'+(cost<0.005?'<0.01':cost.toFixed(2))} · ${Math.round((Date.now()-t0)/1000)} с`);}
+ catch(e){aSt('Не получилось: '+e.message,true);}
+ finally{clearInterval(tick);$a('aGo').disabled=false;}}
+$a('aGo').onclick=async()=>{const a=readArt();if(!a.parts.length){aSt('Отметьте, куда наносить',true);return;}await loadBrand();runArt(a,artKey(JSON.stringify([a.wall,a.top,a.style,a.q])));};
+$a('aText').onclick=async()=>{await loadBrand();activate({...readArt(),});aSt('Надписи обновлены, картинки прежние');};
+$a('aOff').onclick=()=>{ART={...ART,on:false};AIMG={wall:null,top:null};try{localStorage.removeItem('pack.art');}catch{}sample();setLook({...DEF_LOOK});aSt('');};
+// старт: из ссылки ассистента или прошлое оформление
+(async()=>{const q=new URLSearchParams(location.search).get('art');let a=null;
+ if(q){try{const j=JSON.parse(q);a={on:true,q:j.q||'medium',parts:Array.isArray(j.on)&&j.on.length?j.on.map(x=>({wall:'label',film:'lid',cap:'cap'})[x]).filter(Boolean):['label','lid','cap']};for(const k in AF)a[k]=j[k]||'';}catch{}}
+ if(a){fillArt(a);await loadBrand();const key=artKey(JSON.stringify([a.wall,a.top,a.style,a.q])),c=await idb.get(key);
+  if(c){AIMG={wall:c.wall?await createImageBitmap(c.wall):null,top:c.top?await createImageBitmap(c.top):null};activate(a);aSt('Оформление восстановлено из сохранённого');}
+  else{document.getElementById('artCard').scrollIntoView({behavior:'smooth',block:'start'});runArt(a,key);}return;}
+ let s=null;try{s=JSON.parse(localStorage.getItem('pack.art')||'null');}catch{}
+ if(s&&s.on){fillArt(s);await loadBrand();const last=await idb.get('art:last');if(last&&last.store){AIMG={wall:last.store.wall?await createImageBitmap(last.store.wall):null,top:last.store.top?await createImageBitmap(last.store.top):null};}activate(s);}
+})();
+window.__applyDims=applyDims;window.__setLook=setLook;window.__art={get ART(){return ART},AIMG:()=>AIMG,repaintArt};
 window.__ready=true;
 }
 }
