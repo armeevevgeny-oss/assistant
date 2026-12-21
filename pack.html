@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="favicon.png">
 <title>Упаковка 360°</title>
-<meta name="claude:search" content="Интерактивный 3D-концепт упаковки: прямоугольный пластиковый лоток с оформлением вымышленного мясного паштета, который можно вращать на 360 градусов. Можно смотреть с разных сторон, снять плёнку, заменить оформление своей картинкой и скачать шаблоны развёртки. Ниже — калькулятор: сколько лотков помещается в короб и на паллету, со схемой укладки и данными для технолога. Похоже на просмотрщик упаковки или 3D-макет для презентации клиенту.">
+<meta name="claude:search" content="Интерактивный 3D-макет упаковки — лоток или стакан с запайкой и крышкой, объёмом налива, калькулятором короба и паллеты и оформлением, в том числе с помощью ИИ.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f4f3ef,#15171a);--panel:light-dark(#ffffff,#1e2125);--ink:light-dark(#1d2320,#ecebe6);--sub:light-dark(#5d635f,#a9ada8);--line:light-dark(#dcdcd5,#33373c);--acc:#ec1b2f;--gold:#ec1b2f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -21,11 +21,23 @@ button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--ac
 </head>
 <body>
 <style>
-header{padding:24px max(4vw,16px) 8px;max-width:1280px;margin:0 auto}
-h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;margin:0 0 8px;letter-spacing:-.02em}
+header{padding:16px max(2.5vw,16px) 4px;max-width:1680px;margin:0 auto}
+h1{font-size:clamp(26px,3vw,38px);line-height:1.05;margin:0 0 8px;letter-spacing:-.02em}
 header p{margin:0;color:var(--sub);max-width:70ch}
-main{max-width:1280px;margin:0 auto;padding:8px max(4vw,16px) 32px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+main{max-width:1680px;margin:0 auto;padding:8px max(2.5vw,16px) 32px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(440px,1fr);gap:20px;align-items:start}
+@media(min-width:1001px){.stage{position:sticky;top:12px}}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
+[hidden]{display:none!important}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:0;z-index:5;background:var(--bg);padding:4px 0 10px}
+.tabs button{flex:none;min-height:40px;padding:6px 14px;font-size:15px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px 24px}
+@media(max-width:560px){.two{grid-template-columns:1fr}}
+.card h3.sub.first{margin-top:4px}
+.two .col:last-child .dg{grid-template-columns:minmax(0,1fr) 110px 0px;column-gap:8px}
+.two .col:last-child .dg select{grid-column:2/4}
+#calcCard .res b{font-size:30px}
+@media(max-width:1000px){.tabs{flex-wrap:nowrap;overflow-x:auto}}
 .stage{background:var(--panel);border:1px solid var(--line);border-radius:20px;overflow:hidden}
 .view{position:relative;aspect-ratio:16/10;background:radial-gradient(ellipse 46% 9% at 50% 84%,light-dark(#00000026,#00000080),transparent 70%)}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
@@ -35,6 +47,8 @@ canvas:active{cursor:grabbing}
 #status{position:absolute;left:16px;bottom:12px;color:var(--sub);font-size:14px}
 #volTag{position:absolute;left:12px;top:12px;background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14px;line-height:1.35;pointer-events:none}
 #volTag b{font-size:16px}
+@media(max-width:600px){.view{aspect-ratio:4/3.4}#volTag{font-size:12px;padding:4px 8px;top:8px;left:8px}#volTag b{font-size:13px}
+ .ctrl{gap:6px;padding:10px 12px}.ctrl button{min-height:38px;padding:6px 12px;font-size:14px}.seg .lab{min-width:auto;width:100%;margin-bottom:-2px}}
 .ctrl{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
 .ctrl .sep{flex:1}
 .seg{align-items:center;padding-top:8px;padding-bottom:8px}
@@ -44,7 +58,7 @@ canvas:active{cursor:grabbing}
 <header>
 <a id="back" href="index.html" hidden style="display:inline-block;margin-bottom:8px;color:var(--sub)">← Ассистент</a>
 <h1 id="ttl">Сливочный сыр в лотке 120 × 85 мм</h1>
-<p>3D-концепт упаковки <span id="dimTxt">по замерам образца: верх 120 × 85, дно 100 × 70, высота 70 мм</span>. Покрутите лоток мышью или пальцем. Бренд и оформление вымышленные — это демонстрационный концепт.</p>
+<p>3D-концепт упаковки <span id="dimTxt">по замерам образца: верх 120 × 85, дно 100 × 70, высота 70 мм</span>. Покрутите лоток мышью или пальцем. Оформление — демонстрационный пример «МИР упаковки».</p>
 </header>
 <main>
 <section class="stage" aria-label="3D-просмотр лотка">
@@ -100,7 +114,9 @@ small{display:block;color:var(--sub);font-size:13px;margin-top:8px}
 .lk .hint{font-size:13px;color:var(--sub)}
 #dimsCard.cup .rr{display:none}
 #dimsCard.cup .ro,#dimsCard.cup #hW{visibility:hidden}
-.af{display:grid;gap:10px}
+.af{display:grid;gap:10px 16px;grid-template-columns:1fr 1fr}
+.af>.lg,.af>.ck,.af>label:has(textarea){grid-column:1/-1}
+@media(max-width:560px){.af{grid-template-columns:1fr}}
 .af label{display:grid;gap:4px;font-size:14px;color:var(--sub)}
 .af input[type=text],.af textarea,.af select{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
 .af textarea{resize:vertical}
@@ -111,9 +127,11 @@ small{display:block;color:var(--sub);font-size:13px;margin-top:8px}
 .hint{font-size:13px;color:var(--sub)}
 button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
 </style>
-<aside>
+<aside id="panel">
+ <nav class="tabs" id="tabs" role="tablist" aria-label="Разделы настроек"></nav>
  <div class="card" id="dimsCard">
   <h2>Форма и размеры, мм</h2>
+  <div class="two"><div class="col">
   <div class="lk"><span>Форма</span><div class="sg"><button data-shape="tray">Лоток</button><button data-shape="cup">Стакан</button></div></div>
   <div class="dg">
    <span></span><b id="hL">Длина</b><b id="hW">Ширина</b>
@@ -124,7 +142,8 @@ button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
    <span class="rr">Радиус углов</span><input id="dRT" class="rr" type="number" inputmode="decimal" aria-label="Радиус углов верха по бортику"><input id="dRB" class="rr" type="number" inputmode="decimal" aria-label="Радиус углов дна">
    <span>Ширина бортика</span><input id="dRim" type="number" inputmode="decimal" aria-label="Ширина бортика"><span></span>
   </div>
-  <h3 class="sub">Объём</h3>
+  </div><div class="col">
+  <h3 class="sub first">Объём</h3>
   <div class="dg">
    <span>До края</span><output id="vBrim" style="font-weight:600">—</output><span></span>
    <span>Налив, мл</span><input id="vMl" type="number" inputmode="decimal" aria-label="Объём налива, мл"><span></span>
@@ -138,6 +157,7 @@ button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
    <span>Юбка вниз</span><input id="dSkirt" type="number" inputmode="decimal" aria-label="Глубина юбки крышки"><span></span>
    <span>Панель сверху</span><select id="dPanel" aria-label="Панель крышки"><option value="in">утоплена</option><option value="flat">плоская</option><option value="dome">купол</option></select><span></span>
   </div>
+  </div></div>
   <div class="row"><button id="dApply" class="pri">Применить</button><button id="dReset">Как у образца</button></div>
   <div id="dErr" role="alert" style="color:var(--acc);font-size:15px"></div>
   <small class="rr">Радиус углов можно оставить пустым — тогда он подбирается пропорционально размеру, как у образца (подсказка в поле). 1 мм — почти прямой угол. Модель упрощённая: бортик 5 мм, стенки ровно сужаются от верха к дну. Калькулятор и таблица для технолога ниже пересчитаются. Оформление растянется под новую форму.</small>
@@ -145,12 +165,12 @@ button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
  <div class="card" id="artCard">
   <h2>Оформление с ИИ</h2>
   <div class="af">
-   <label>Бренд<input id="aBrand" type="text" placeholder="например: Мясная лавка «Н»"></label>
+   <label>Бренд<input id="aBrand" type="text" placeholder="например: МИР упаковки"></label>
    <div class="lg"><label class="btn" for="aLogo">Логотип бренда<input type="file" id="aLogo" accept="image/*"></label><input type="color" id="aColor" aria-label="Фирменный цвет бренда" title="Фирменный цвет"><span id="aLogoSt" class="hint">логотипа нет — бренд будет надписью</span></div>
-   <label>Название продукта<input id="aProd" type="text" placeholder="Паштет"></label>
-   <label>Подпись под названием<input id="aSub" type="text" placeholder="мясной · нежный"></label>
-   <label>Вес или объём<input id="aWeight" type="text" placeholder="300 г"></label>
-   <label>Что нарисовать на стенках<textarea id="aWall" rows="2" placeholder="лисички в сметане с зеленью, крупно, аппетитно"></textarea></label>
+   <label>Название продукта<input id="aProd" type="text" placeholder="Сливочный сыр"></label>
+   <label>Подпись под названием<input id="aSub" type="text" placeholder="с зеленью"></label>
+   <label>Вес или объём<input id="aWeight" type="text" placeholder="180 г"></label>
+   <label>Что нарисовать на стенках<textarea id="aWall" rows="2" placeholder="сливочный сыр на хрустящем хлебе с укропом и редисом, крупно"></textarea></label>
    <label>Что нарисовать на плёнке и крышке (пусто — без картинки)<textarea id="aTop" rows="2" placeholder="вид сверху на тарелку с …"></textarea></label>
    <label>Надпись на плёнке и крышке<input id="aLid" type="text" placeholder="+30% объёма бесплатно"></label>
    <label>Стиль и цвета<input id="aStyle" type="text" placeholder="светлый, натуральный, зелёный и кремовый"></label>
@@ -170,7 +190,7 @@ button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
   <div class="lk"><span>Крышка</span><div class="sg"><button data-look="cap:clear">Прозрачная</button><button data-look="cap:color">Цвет</button><input type="color" id="cCap" aria-label="Цвет крышки"><button data-look="cap:print">С рисунком</button></div></div>
   <small>Рисунок для крышки — кнопка «Рисунок крышки» ниже. Пока своего рисунка нет, на крышке пример оформления.</small>
  </div>
- <div class="card">
+ <div class="card" id="filesCard">
   <h2>Своё оформление за три шага</h2>
   <ol>
    <li>Скачайте шаблон развёртки и дайте его ChatGPT: «Нарисуй оформление паштета бренда … строго по этому шаблону, фронт — в центре».</li>
@@ -189,7 +209,7 @@ button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
   </div>
   <small>Развёртка — вытянутая картинка примерно 5 : 1, крышка — примерно 1,4 : 1. При перетаскивании страница сама понимает, что есть что.</small>
  </div>
- <div class="card">
+ <div class="card" id="aboutCard">
   <h2>Что это и чего это не заменяет</h2>
   <p>Форма построена по замерам образца, это не производственный чертёж. Оформление на этикетке нужно для первого разговора с клиентом, а не для печати.</p>
   <p>Просмотр собран на основе заготовки коллеги — 3D-стакана «Greek».</p>
@@ -197,11 +217,11 @@ button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
 </aside>
 </main>
 <style>
-.calc{max-width:1280px;margin:0 auto;padding:0 max(4vw,16px) 40px}
-.calc h2{font-size:clamp(24px,3vw,34px);line-height:1.1;margin:8px 0 6px}
-.calc>p{color:var(--sub);margin:0 0 16px;max-width:75ch}
-.cgrid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px}
-@media(max-width:900px){.cgrid{grid-template-columns:minmax(0,1fr)}}
+.calc h2{font-size:19px;line-height:1.2;margin:0 0 6px}
+.calc>p{color:var(--sub);margin:0 0 12px;font-size:15px}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.cgrid fieldset{margin:0 0 10px}
+.pics{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))!important}
 fieldset{border:1px solid var(--line);border-radius:16px;padding:12px 16px 16px;margin:0 0 12px;background:var(--panel)}
 legend{font-weight:700;padding:0 6px}
 .f{display:grid;grid-template-columns:1fr 96px;gap:8px;align-items:center;margin-top:8px;font-size:15px}
@@ -215,13 +235,13 @@ legend{font-weight:700;padding:0 6px}
 .pics figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px}
 .pics figcaption{font-size:14px;color:var(--sub);margin-bottom:6px}
 .pics svg{width:100%;height:auto;display:block}
-.tech{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.tech{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px}
 .tech h3{margin:0 0 8px;font-size:18px}
 .tech table{width:100%;border-collapse:collapse;font-size:15px}
 .tech td{padding:6px 0;border-top:1px solid var(--line)}
 .tech td:last-child{text-align:right;font-weight:700}
 </style>
-<section class="calc" aria-labelledby="calcT">
+<section class="calc card" id="calcCard" aria-labelledby="calcT">
  <h2 id="calcT">Сколько лотков в коробе и на паллете</h2>
  <p>Расчёт для технолога и директора по производству. Меняйте цифры — результат и схема укладки пересчитываются сразу. Шаг вложения и короб в примере условные: точные значения дают конструкторы.</p>
  <div class="cgrid">
@@ -252,7 +272,7 @@ legend{font-weight:700;padding:0 6px}
     <figure><figcaption id="capBox">Короб, вид сверху</figcaption><svg id="svgBox" role="img" aria-label="Укладка лотков в коробе"></svg></figure>
     <figure><figcaption id="capPal">Паллета, вид сверху</figcaption><svg id="svgPal" role="img" aria-label="Укладка коробов на паллете"></svg></figure>
    </div>
-   <div class="tech"><h3>Для технолога</h3><table id="techT"></table>
+   <div class="tech card" id="techCard"><h3>Для технолога</h3><table id="techT"></table>
    <small>Объём посчитан по 3D-модели и приблизителен. Точный объём, материал, зона запайки и режимы — по данным конструкторов.</small></div>
   </div>
  </div>
@@ -754,7 +774,7 @@ $a('aOff').onclick=()=>{ART={...ART,on:false};window.__artName='';AIMG={wall:nul
  if(q){try{const j=JSON.parse(q);a={on:true,q:j.q||'medium',parts:Array.isArray(j.on)&&j.on.length?j.on.map(x=>({wall:'label',film:'lid',cap:'cap'})[x]).filter(Boolean):['label','lid','cap']};for(const k in AF)a[k]=j[k]||'';}catch{}}
  if(a){fillArt(a);await loadBrand();const key=artKey(JSON.stringify([a.wall,a.top,a.style,a.q])),c=await idb.get(key);
   if(c){AIMG={wall:c.wall?await createImageBitmap(c.wall):null,top:c.top?await createImageBitmap(c.top):null};activate(a);aSt('Оформление восстановлено из сохранённого');}
-  else{document.getElementById('artCard').scrollIntoView({behavior:'smooth',block:'start'});runArt(a,key);}return;}
+  else{if(window.__showTab)window.__showTab('art');runArt(a,key);}return;}
  let s=null;try{s=JSON.parse(localStorage.getItem('pack.art')||'null');}catch{}
  if(s&&s.on){fillArt(s);await loadBrand();const last=await idb.get('art:last');if(last&&last.store){AIMG={wall:last.store.wall?await createImageBitmap(last.store.wall):null,top:last.store.top?await createImageBitmap(last.store.top):null};}activate(s);}
 })();
@@ -806,5 +826,14 @@ addEventListener('traychange',syncTray);syncTray();
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script>
+(()=>{const panel=document.getElementById('panel'),nav=document.getElementById('tabs'),tech=document.getElementById('techCard'),calc=document.getElementById('calcCard');
+ panel.append(calc);panel.append(tech);
+ const T=[['dims','Размеры','dimsCard'],['look','Вид деталей','lookCard'],['art','Оформление ИИ','artCard'],['files','Свои файлы','filesCard'],['box','Короб и паллета','calcCard'],['tech','Для технолога','techCard'],['about','О макете','aboutCard']];
+ const show=id=>{T.forEach(([k,,c])=>{const on=k===id,el=document.getElementById(c);el.hidden=!on;nav.querySelector(`[data-tab=${k}]`).setAttribute('aria-selected',String(on));});try{localStorage.setItem('pack.tab',id);}catch{}};
+ T.forEach(([k,l,c])=>{const b=document.createElement('button');b.type='button';b.textContent=l;b.dataset.tab=k;b.setAttribute('role','tab');b.setAttribute('aria-controls',c);document.getElementById(c).setAttribute('role','tabpanel');b.onclick=()=>show(k);nav.append(b);});
+ window.__showTab=show;let first='dims';try{const v=localStorage.getItem('pack.tab');if(T.some(t=>t[0]===v))first=v;}catch{}
+ if(new URLSearchParams(location.search).get('art'))first='art';show(first);})();
+</script>
 </body>
 </html>
