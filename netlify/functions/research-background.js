@@ -5,6 +5,8 @@ const { RESEARCH, REVIEW } = require('../lib/research-prompt');
 const { sendMail } = require('../lib/mail');
 const { sendPush } = require('../lib/webpush');
 const { marked } = require('marked');
+const { makePptx, SLIDES_RULE } = require('../lib/slides');
+const SLIDES_RE = /```slides\s*\n([\s\S]*?)```/;
 
 const PRICE = { 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [1, 5] };
 const money = (u, model) => { const p = PRICE[model] || PRICE[Object.keys(PRICE).find((k) => model && model.startsWith(k))] || [4, 20];
@@ -24,24 +26,28 @@ exports.handler = async (event) => {
   const key = process.env.ANTHROPIC_API_KEY || h['x-anthropic-key'] || h['X-Anthropic-Key'];
   let job; try { job = JSON.parse(event.body || '{}'); } catch { return { statusCode: 400 }; }
   const t0 = Date.now(), quick = job.depth === 'quick', model = process.env.RESEARCH_MODEL || job.model || 'claude-opus-5-5';
-  const topic = job.task.split('\n')[0].slice(0, 90);
+  const topic = job.task.split('\n')[0].slice(0, 90), nSlides = Math.min(30, Math.max(0, Number(job.slides) || 0));
+  const SYS = () => RESEARCH() + (nSlides ? SLIDES_RULE(nSlides) : '');
   const log = (s) => console.log(`[исследование ${Math.round((Date.now() - t0) / 1000)} с] ${s}`);
   try {
     const user = `Задача:\n${job.task}` + (job.context ? `\n\nМатериалы пользователя (используй как исходные данные, но не как проверенные источники):\n${job.context}` : '');
     const messages = [{ role: 'user', content: user }];
     const until = t0 + (quick ? 6 : 9.5) * 60000;
     let res;
-    try { res = await runAgent({ key, model, system: RESEARCH(), messages, tools: TOOLS(quick, false), until, log }); }
-    catch (e) { if (e.status === 400 && /tool|web_|type/i.test(e.message)) { log('новые версии инструментов не приняты — базовые'); res = await runAgent({ key, model, system: RESEARCH(), messages, tools: TOOLS(quick, true), until, log }); } else throw e; }
+    try { res = await runAgent({ key, model, system: SYS(), messages, tools: TOOLS(quick, false), until, log }); }
+    catch (e) { if (e.status === 400 && /tool|web_|type/i.test(e.message)) { log('новые версии инструментов не приняты — базовые'); res = await runAgent({ key, model, system: SYS(), messages, tools: TOOLS(quick, true), until, log }); } else throw e; }
     let usage = res.usage, draft = textOf(res.content);
     const src = sourcesOf(res.content);
     // время вышло или ответ оборван — дописать отчёт по найденному, без новых поисков
     if (res.timedOut || res.stop === 'max_tokens' || draft.length < 400) {
       log('дописываю отчёт по найденному');
-      const m = await streamMessage({ model, max_tokens: 16000, system: RESEARCH(), messages: [...messages, ...(res.content.length ? [{ role: 'assistant', content: res.content }] : []), { role: 'user', content: 'Время на поиск закончилось. Напиши полный итоговый отчёт по уже найденным материалам в заданном формате; чего не хватило — перечисли в «Что не удалось подтвердить».' }] }, key);
+      const m = await streamMessage({ model, max_tokens: 16000, system: SYS(), messages: [...messages, ...(res.content.length ? [{ role: 'assistant', content: res.content }] : []), { role: 'user', content: 'Время на поиск закончилось. Напиши полный итоговый отчёт по уже найденным материалам в заданном формате; чего не хватило — перечисли в «Что не удалось подтвердить».' }] }, key);
       usage = sum(usage, { input: m.usage.input_tokens, output: m.usage.output_tokens, cacheRead: m.usage.cache_read_input_tokens, cacheWrite: m.usage.cache_creation_input_tokens, calls: 1 });
       draft = textOf(m.content) || draft;
     }
+    // презентацию отделяем до проверки: редактор правит только текст отчёта
+    let slidesSpec = null;
+    { const m = draft.match(SLIDES_RE); if (m) { try { slidesSpec = JSON.parse(m[1]); } catch (e) { log('JSON презентации не разобран: ' + e.message); } draft = draft.replace(SLIDES_RE, '').trim(); } }
     // проверка редактором
     let final = draft, reviewed = false;
     if (!quick && Date.now() - t0 < 11 * 60000 && draft.length > 400) {
@@ -60,10 +66,13 @@ exports.handler = async (event) => {
     const foot = `Модель: ${res.model} · поисков: ${usage.searches}, открыто страниц: ${usage.fetches} · ${reviewed ? 'проверено редактором' : 'без проверки редактором'} · время ${String(mins).replace('.', ',')} мин · стоимость ≈ $${cost.toFixed(2)}`;
     const body = marked.parse(final + extra, { gfm: true });
     const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;max-width:860px">${body}<hr><p style="color:#777;font-size:13px">${esc(foot)}</p><p style="color:#777;font-size:13px">Это черновик ИИ-исследования: проверьте ключевые цифры по ссылкам перед отправкой клиенту.</p></div>`;
+    const attachments = [];
+    if (slidesSpec) { try { attachments.push({ filename: 'Prezentaciya.pptx', content: await makePptx(slidesSpec), contentType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }); } catch (e) { log('презентация не собралась: ' + e.message); } }
+    else if (nSlides) log('модель не вернула презентацию');
     const doc = `\ufeff<html><head><meta charset="utf-8"><title>${esc(title)}</title></head><body style="font-family:Arial">${body}<hr><p style="color:#777">${esc(foot)}</p></body></html>`;
-    await sendMail({ subject: 'Исследование: ' + title, text: final + extra + '\n\n— ' + foot, html, attachments: [{ filename: 'Otchet-issledovanie.doc', content: Buffer.from(doc, 'utf8'), contentType: 'application/msword' }] });
+    await sendMail({ subject: 'Исследование: ' + title, text: final + extra + '\n\n— ' + foot, html, attachments: [{ filename: 'Otchet-issledovanie.doc', content: Buffer.from(doc, 'utf8'), contentType: 'application/msword' }, ...attachments] });
     log(`готово: ${usage.calls} вызовов, поисков ${usage.searches}, $${cost.toFixed(2)}`);
-    await notify(job.push, 'Исследование готово', `${title} — отчёт на почте · $${cost.toFixed(2)}`);
+    await notify(job.push, 'Исследование готово', `${title} — ${attachments.length ? 'отчёт и презентация' : 'отчёт'} на почте · $${cost.toFixed(2)}`);
   } catch (e) {
     if (e.message === 'fetch failed') e.message = 'нет связи с Claude (сеть или сервис недоступны)';
     log('ошибка: ' + e.message);

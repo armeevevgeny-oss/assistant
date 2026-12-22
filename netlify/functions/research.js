@@ -15,7 +15,7 @@ exports.handler = async (event) => {
   let d; try { d = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body || '{}'); } catch { return reply(400, { error: 'Неверный формат запроса' }); }
   const task = String(d.task || '').trim();
   if (task.length < 10) return reply(400, { error: 'Опишите задачу исследования подробнее' });
-  const job = { task: task.slice(0, 20000), context: String(d.context || '').slice(0, 150000), model: String(d.model || ''), push: d.push || null, depth: d.depth === 'quick' ? 'quick' : 'full', at: Date.now() };
+  const job = { task: task.slice(0, 20000), context: String(d.context || '').slice(0, 150000), model: String(d.model || ''), push: d.push || null, depth: d.depth === 'quick' ? 'quick' : 'full', slides: Math.min(30, Math.max(0, Number(d.slides) || 0)), at: Date.now() };
   const base = process.env.DEPLOY_URL || process.env.URL;
   try {
     const r = await fetch(base + '/.netlify/functions/research-background', { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-token': process.env.APP_TOKEN, 'x-anthropic-key': key }, body: JSON.stringify(job) });
