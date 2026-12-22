@@ -13,10 +13,14 @@ const money = (u, model) => { const p = PRICE[model] || PRICE[Object.keys(PRICE)
   return (u.input * p[0] + u.cacheWrite * p[0] * 1.25 + u.cacheRead * p[0] * 0.1 + u.output * p[1]) / 1e6 + u.searches * 0.01; };
 const sum = (a, b) => { const o = { ...a }; for (const k in b) o[k] = (o[k] || 0) + (b[k] || 0); return o; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const TOOLS = (quick, basic) => [
-  { type: basic ? 'web_search_20250305' : 'web_search_20260209', name: 'web_search', max_uses: quick ? 8 : 20 },
-  { type: basic ? 'web_fetch_20250910' : 'web_fetch_20260209', name: 'web_fetch', max_uses: quick ? 5 : 12, citations: { enabled: true } },
-];
+const TOOLS = (quick, basic, lim = {}) => {
+  const dom = lim.domains && lim.domains.length ? { allowed_domains: lim.domains } : {};
+  const loc = lim.country ? { user_location: { type: 'approximate', country: lim.country } } : {};
+  return [
+    { type: basic ? 'web_search_20250305' : 'web_search_20260209', name: 'web_search', max_uses: quick ? 8 : 20, ...dom, ...loc },
+    { type: basic ? 'web_fetch_20250910' : 'web_fetch_20260209', name: 'web_fetch', max_uses: quick ? 5 : 12, citations: { enabled: true }, ...dom },
+  ];
+};
 
 async function notify(sub, title, body) { if (!sub) return; try { await sendPush(sub, { title, body, url: './' }); } catch (e) { console.log('push:', e.message); } }
 
@@ -30,12 +34,14 @@ exports.handler = async (event) => {
   const SYS = () => RESEARCH() + (nSlides ? SLIDES_RULE(nSlides) : '');
   const log = (s) => console.log(`[исследование ${Math.round((Date.now() - t0) / 1000)} с] ${s}`);
   try {
-    const user = `Задача:\n${job.task}` + (job.context ? `\n\nМатериалы пользователя (используй как исходные данные, но не как проверенные источники):\n${job.context}` : '');
+    const lim = job.limits || {};
+    const limText = [lim.domains && lim.domains.length ? `искать и открывать ТОЛЬКО сайты: ${lim.domains.join(', ')} (это ограничение включено в инструменты)` : '', lim.lang ? `формулировать поисковые запросы на языке: ${lim.lang}` : '', lim.country ? `приоритет источникам и данным по стране ${lim.country}` : ''].filter(Boolean).join('; ');
+    const user = `Задача:\n${job.task}` + (limText ? `\n\nОграничения поиска: ${limText}. Если по этим источникам данных не хватает — так и напиши, не выходи за ограничения.` : '') + (job.context ? `\n\nМатериалы пользователя (используй как исходные данные, но не как проверенные источники):\n${job.context}` : '');
     const messages = [{ role: 'user', content: user }];
     const until = t0 + (quick ? 6 : 9.5) * 60000;
     let res;
-    try { res = await runAgent({ key, model, system: SYS(), messages, tools: TOOLS(quick, false), until, log }); }
-    catch (e) { if (e.status === 400 && /tool|web_|type/i.test(e.message)) { log('новые версии инструментов не приняты — базовые'); res = await runAgent({ key, model, system: SYS(), messages, tools: TOOLS(quick, true), until, log }); } else throw e; }
+    try { res = await runAgent({ key, model, system: SYS(), messages, tools: TOOLS(quick, false, lim), until, log }); }
+    catch (e) { if (e.status === 400 && /tool|web_|type/i.test(e.message)) { log('новые версии инструментов не приняты — базовые'); res = await runAgent({ key, model, system: SYS(), messages, tools: TOOLS(quick, true, lim), until, log }); } else throw e; }
     let usage = res.usage, draft = textOf(res.content);
     const src = sourcesOf(res.content);
     // время вышло или ответ оборван — дописать отчёт по найденному, без новых поисков
