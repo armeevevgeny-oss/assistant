@@ -367,7 +367,16 @@ const CHK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
 function cpyBtn(get){const b=document.createElement('button');b.type='button';b.className='cpy';b.title='Копировать';b.setAttribute('aria-label','Копировать');b.innerHTML=IC.copy;
  b.onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText(get());}catch{ok=false;}b.innerHTML=ok?CHK:'✕';b.classList.toggle('ok',ok);b.title=ok?'Скопировано':'Не удалось скопировать';b.setAttribute('aria-label',b.title);
   setTimeout(()=>{b.innerHTML=IC.copy;b.classList.remove('ok');b.title='Копировать';b.setAttribute('aria-label','Копировать');},1500);};return b;}
-const clean=el=>{const c=el.cloneNode(true);c.querySelectorAll('.fb,.cpy,.code-h').forEach(x=>x.remove());return c;};
+// копия ответа для письма и Word: служебные блоки (календарь, таблица, презентация, макет) заменяются короткой строкой
+const clean=(el,where)=>{const c=el.cloneNode(true);
+ c.querySelectorAll('pre>code').forEach(code=>{const lang=(code.className.match(/language-(\w+)/)||[])[1]||'',pre=code.parentElement,box=pre.closest('.code')||pre;let html=null;
+  const file=where==='mail'?'во вложении':'файл соберите кнопкой в приложении';
+  if(lang==='slides')html=`<p><i>Презентация — ${where==='mail'?'во вложении (prezentaciya.pptx)':file}.</i></p>`;
+  else if(lang==='ics')html=`<p><i>Событие календаря — ${where==='mail'?'во вложении (.ics)':file}.</i></p>`;
+  else if(lang==='csv')html=`<p><i>Таблица — ${where==='mail'?'во вложении (.xlsx)':file}.</i></p>`;
+  else if(lang==='pack'){try{const u=packUrl(JSON.parse(code.textContent));if(u){const href=new URL(u,location.href).href;html=`<p>Макет в 3D: <a href="${esc(href)}">открыть</a></p>`;}}catch{}if(!html)html='';}
+  if(html!==null){const t=document.createElement('div');t.innerHTML=html;box.replaceWith(...t.childNodes);}});
+ c.querySelectorAll('.fb,.cpy,.code-h').forEach(x=>x.remove());return c;};
 async function makePptx(txt){const spec=JSON.parse(txt);await lib(PPTX_URL);const p=new PptxGenJS();p.layout='LAYOUT_WIDE';
  const t=p.addSlide();t.background={color:'1A1A1A'};t.addShape('rect',{x:0,y:0,w:.25,h:7.5,fill:{color:'EC1B2F'}});t.addText(spec.title||'Презентация',{x:.7,y:2.4,w:12,h:1.4,fontSize:36,bold:true,color:'FFFFFF',fontFace:'Arial'});
  (spec.slides||[]).forEach(s=>{const sl=p.addSlide();sl.addShape('rect',{x:.6,y:1.35,w:1.2,h:.06,fill:{color:'EC1B2F'}});sl.addText(s.title||'',{x:.6,y:.4,w:12,h:.9,fontSize:26,bold:true,color:'1A1A1A',fontFace:'Arial'});
@@ -389,8 +398,8 @@ async function openMail(m,el){
  try{mailAtt=await attachmentsFor(m);$('mAtt').textContent=mailAtt.length?'Вложения: '+mailAtt.map(a=>a.filename).join(', '):'Без вложений';}catch(e){mailAtt=[];$('mAtt').textContent='Вложения не собрались: '+e.message;}}
 $('mailX').onclick=()=>$('mailDlg').close();
 $('mGo').onclick=async()=>{const b=$('mGo');b.disabled=true;$('mStat').textContent='Отправляю…';
- const clone=clean(mailEl);
- const text=withSig(mailMsg).replace(/^\s*\**Тема:.*\n?/m,'').replace(/```pack\s*\n([\s\S]*?)```/g,(_,j)=>{try{const u=packUrl(JSON.parse(j));return u?'Макет в 3D: '+new URL(u,location.href).href:'';}catch{return '';}}).replace(/```[\s\S]*?```/g,'[см. вложение]').trim();
+ const clone=clean(mailEl,'mail');
+ const text=withSig(mailMsg).replace(/^\s*\**Тема:.*\n?/m,'').replace(/```pack\s*\n([\s\S]*?)```/g,(_,j)=>{try{const u=packUrl(JSON.parse(j));return u?'Макет в 3D: '+new URL(u,location.href).href:'';}catch{return '';}}).replace(/```slides[\s\S]*?```/g,'Презентация — во вложении (prezentaciya.pptx).').replace(/```ics[\s\S]*?```/g,'Событие календаря — во вложении.').replace(/```csv[\s\S]*?```/g,'Таблица — во вложении.').trim();
  try{const r=await fetch(S.mailUrl,{method:'POST',headers:{'content-type':'application/json','x-app-token':S.mailTok},body:JSON.stringify({subject:$('mSubj').value.trim(),text,html:'<div style="font-family:Arial,sans-serif">'+clone.innerHTML+'</div>',attachments:mailAtt})});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||('ошибка '+r.status));
   mailMsg.sent=Date.now();saveChat();$('mailDlg').close();draw();}
@@ -419,7 +428,7 @@ function answerActions(m,el){
  const subj=(m.text.match(/^\s*\**Тема:\**\s*(.+)$/m)||[])[1];
  if(subj)add('mail','Открыть как письмо',()=>{let body=withSig(m).replace(/^[\s\S]*?Тема:.*\n/,'').trim();if(body.length>1800)body=body.slice(0,1800)+'\n…[текст обрезан — остальное скопируйте]';location.href='mailto:?subject='+encodeURIComponent(subj.replace(/\*+/g,'').trim())+'&body='+encodeURIComponent(body);});
  add('send','Отправить на почту',()=>openMail(m,el),'pri');
- add('doc','Сохранить в Word',()=>dl(`otvet-${stamp()}.doc`,new Blob(['\ufeff<html><head><meta charset="utf-8"></head><body style="font-family:Arial">'+clean(el).innerHTML+'</body></html>'],{type:'application/msword'})));
+ add('doc','Сохранить в Word',()=>dl(`otvet-${stamp()}.doc`,new Blob(['\ufeff<html><head><meta charset="utf-8"></head><body style="font-family:Arial">'+clean(el,'word').innerHTML+'</body></html>'],{type:'application/msword'})));
  if(hasSig(m)&&(S.sigs||[]).length){const sel=document.createElement('select');sel.setAttribute('aria-label','Подпись к письму');
   const cur=sigName(m),L=S.sigs,curN=cur===''?'':((L.find(x=>nrm(x.n)===nrm(cur))||{}).n??L[0].n);
   sel.innerHTML=L.map(x=>`<option value="${esc(x.n)}">Подпись: ${esc(x.n)}</option>`).join('')+'<option value="">Без подписи</option>';sel.value=curN;
