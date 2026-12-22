@@ -1,6 +1,11 @@
 [build]
   publish = "."
   functions = "netlify/functions"
+  # Каждая публикация на Netlify стоит 15 кредитов (на бесплатном тарифе 300 в месяц).
+  # Страницы приложения раздаёт GitHub Pages, Netlify нужен только для функций —
+  # поэтому сборка запускается, лишь если изменились функции или зависимости.
+  # Ручной «Trigger deploy» (тот же коммит) собирается всегда — нужен после смены переменных.
+  ignore = 'if [ "$CACHED_COMMIT_REF" = "$COMMIT_REF" ]; then exit 1; fi; git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- netlify/ package.json'
 
 [functions]
   node_bundler = "esbuild"
