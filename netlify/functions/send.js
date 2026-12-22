@@ -4,6 +4,7 @@
 // MAIL_TO — единственный получатель, APP_TOKEN — ключ отправки (его же вводят в настройках приложения),
 // ALLOWED_ORIGIN — адрес приложения (https://armeevevgeny-oss.github.io).
 const nodemailer = require('nodemailer');
+const { sendPush } = require('../lib/webpush');
 
 const ORIGIN = process.env.ALLOWED_ORIGIN || 'https://armeevevgeny-oss.github.io';
 const CORS = {
@@ -47,7 +48,13 @@ exports.handler = async (event) => {
       to: process.env.MAIL_TO, // единственный получатель — адрес из запроса не принимается
       subject, text, html, attachments,
     });
-    return reply(200, { ok: true, id: info.messageId });
+    // уведомление на телефон, если приложение прислало подписку (её сервер не хранит)
+    let push = null;
+    if (d.push) {
+      try { const r = await sendPush(d.push, { title: 'Письмо отправлено', body: subject, url: './' }); push = r.ok ? 'ok' : (r.gone ? 'gone' : 'error ' + r.status); }
+      catch (e) { push = 'error: ' + e.message; }
+    }
+    return reply(200, { ok: true, id: info.messageId, push });
   } catch (e) {
     return reply(502, { error: 'Почта не приняла письмо: ' + e.message });
   }

@@ -17,6 +17,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--panel);padding:8px 14px}
 button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #ec1b2f;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#pushOut .kv{display:flex;gap:6px}#pushOut .kv input{flex:1;min-width:0;font-family:ui-monospace,Menlo,monospace;font-size:13px}
 </style>
 </head>
 <body>
@@ -158,6 +159,19 @@ dialog::backdrop{background:#0008}
    <label>Адрес отправки почты (Netlify)<input id="mailUrl" type="url" placeholder="https://….netlify.app/.netlify/functions/send"></label>
    <label>Ключ отправки<input id="mailTok" type="password" autocomplete="off"></label>
   </div>
+  <fieldset style="border:0;padding:0;margin:0" id="pushBox"><legend style="font-weight:600;padding:0">Уведомления на телефон</legend>
+   <p class="note" id="pushSt" style="margin:6px 0 10px"></p>
+   <div class="btns" style="justify-content:flex-start">
+    <button type="button" id="pushOn">Включить уведомления</button>
+    <button type="button" id="pushTest">Проверить уведомление</button>
+    <button type="button" id="pushKeys">Создать ключи для Netlify</button>
+   </div>
+   <div id="pushOut" hidden style="margin-top:10px;display:grid;gap:8px">
+    <p class="note" style="margin:0">Netlify → ваш проект → <b>Project configuration → Environment variables</b> → добавьте две переменные. У второй отметьте <b>Contains secret values</b>. Затем <b>Deploys → Trigger deploy</b>, подождите минуту и нажмите «Включить уведомления». Секретный ключ вставляйте только в Netlify и никуда не пересылайте; приложение его не сохраняет.</p>
+    <label>VAPID_PUBLIC<span class="kv"><input id="vPub" readonly><button type="button" data-cp="vPub">Копировать</button></span></label>
+    <label>VAPID_PRIVATE (секретный)<span class="kv"><input id="vPriv" readonly><button type="button" data-cp="vPriv">Копировать</button></span></label>
+   </div>
+  </fieldset>
   <label>Цены, $ за 1 млн токенов: модель → [вход, выход, кэш]<textarea id="pr" spellcheck="false"></textarea></label>
   <label>Расшифровка голоса, $ за минуту<input id="sp" type="number" step="0.001"></label>
   <fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600;padding:0">Подписи к письмам</legend>
@@ -400,7 +414,7 @@ $('mailX').onclick=()=>$('mailDlg').close();
 $('mGo').onclick=async()=>{const b=$('mGo');b.disabled=true;$('mStat').textContent='Отправляю…';
  const clone=clean(mailEl,'mail');
  const text=withSig(mailMsg).replace(/^\s*\**Тема:.*\n?/m,'').replace(/```pack\s*\n([\s\S]*?)```/g,(_,j)=>{try{const u=packUrl(JSON.parse(j));return u?'Макет в 3D: '+new URL(u,location.href).href:'';}catch{return '';}}).replace(/```slides[\s\S]*?```/g,'Презентация — во вложении (prezentaciya.pptx).').replace(/```ics[\s\S]*?```/g,'Событие календаря — во вложении.').replace(/```csv[\s\S]*?```/g,'Таблица — во вложении.').trim();
- try{const r=await fetch(S.mailUrl,{method:'POST',headers:{'content-type':'application/json','x-app-token':S.mailTok},body:JSON.stringify({subject:$('mSubj').value.trim(),text,html:'<div style="font-family:Arial,sans-serif">'+clone.innerHTML+'</div>',attachments:mailAtt})});
+ try{const r=await fetch(S.mailUrl,{method:'POST',headers:{'content-type':'application/json','x-app-token':S.mailTok},body:JSON.stringify({push:store.get(PUSH_KEY,null)||undefined,subject:$('mSubj').value.trim(),text,html:'<div style="font-family:Arial,sans-serif">'+clone.innerHTML+'</div>',attachments:mailAtt})});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||('ошибка '+r.status));
   mailMsg.sent=Date.now();saveChat();$('mailDlg').close();draw();}
  catch(e){$('mStat').innerHTML='<span class="err">Не отправилось: '+esc(e.message)+'</span>';}
@@ -495,8 +509,44 @@ $('test').onclick=async()=>{const old=S;S={...S,kA:$('kA').value.trim(),kO:$('kO
  chat=saved;S=old;$('chk').textContent=out.join(' · ');};
 
 $('testMail').onclick=async()=>{const url=$('mailUrl').value.trim(),tok=$('mailTok').value.trim();if(!url||!tok){$('chk').textContent='Впишите адрес и ключ отправки';return;}$('chk').textContent='Отправляю тестовое письмо…';
- try{const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json','x-app-token':tok},body:JSON.stringify({subject:'Проверка · ИИ-ассистент',text:'Тестовое письмо от ИИ-ассистента. Если вы его видите — почта настроена.'})});const j=await r.json().catch(()=>({}));$('chk').textContent=r.ok?'Почта: письмо отправлено, проверьте ящик':'Почта: '+(j.error||('ошибка '+r.status));}catch(e){$('chk').textContent='Почта: нет связи с функцией ('+e.message+')';}};
+ try{const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json','x-app-token':tok},body:JSON.stringify({push:store.get(PUSH_KEY,null)||undefined,subject:'Проверка · ИИ-ассистент',text:'Тестовое письмо от ИИ-ассистента. Если вы его видите — почта настроена.'})});const j=await r.json().catch(()=>({}));$('chk').textContent=r.ok?'Почта: письмо отправлено, проверьте ящик':'Почта: '+(j.error||('ошибка '+r.status));}catch(e){$('chk').textContent='Почта: нет связи с функцией ('+e.message+')';}};
 
+// ---------------- уведомления на телефон ----------------
+const PUSH_KEY='mua.push';
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const pushUrl=()=>{const u=($('mailUrl').value||S.mailUrl||'').trim();return u?u.replace(/\/send\/?(\?.*)?$/,'/push'):'';};
+const b64u=buf=>b64(buf).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const ub64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0));};
+function pushStatus(t){$('pushSt').textContent=t||(()=>{
+ if(!pushOK())return isIOS&&!standalone()?'Откройте приложение с иконки на экране «Домой» — во вкладке Safari уведомления на iPhone не работают.':'Этот браузер не поддерживает уведомления.';
+ if(Notification.permission==='denied')return 'Уведомления запрещены. Разрешите их: Настройки iPhone → Уведомления → ИИ-ассистент.';
+ return store.get(PUSH_KEY,null)?'Уведомления включены на этом устройстве: придут, когда письмо уйдёт на почту.':'Уведомления выключены. Нажмите «Включить уведомления».';})();}
+async function pushTestSend(sub){const r=await fetch(pushUrl(),{method:'POST',headers:{'content-type':'application/json','x-app-token':($('mailTok').value||S.mailTok||'').trim()},body:JSON.stringify({action:'test',sub})});
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||('ошибка '+r.status));}
+$('pushOn').onclick=async()=>{
+ if(!pushOK()){pushStatus();return;}
+ try{let perm=Notification.permission;if(perm!=='granted')perm=await Notification.requestPermission(); // первым делом — пока жест пользователя «свежий»
+  if(perm!=='granted'){pushStatus('Разрешение не дано. Включить можно в Настройках iPhone → Уведомления → ИИ-ассистент.');return;}
+  if(!pushUrl()){pushStatus('Сначала впишите адрес отправки почты (Netlify) — уведомления идут через ту же функцию.');return;}
+  pushStatus('Подключаю…');const k=await fetch(pushUrl()).then(r=>r.json()).catch(()=>({}));
+  if(!k.key){pushStatus('В Netlify ещё нет ключей уведомлений: нажмите «Создать ключи для Netlify» и следуйте подсказке.');return;}
+  const reg=await navigator.serviceWorker.ready,key=ub64(k.key);let sub=await reg.pushManager.getSubscription();
+  if(sub){const cur=sub.options&&sub.options.applicationServerKey?new Uint8Array(sub.options.applicationServerKey):null;if(!cur||cur.length!==key.length||cur.some((v,i)=>v!==key[i])){await sub.unsubscribe();sub=null;}}
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+  store.set(PUSH_KEY,sub.toJSON());await pushTestSend(sub.toJSON());pushStatus('Готово: пробное уведомление отправлено. Дальше они будут приходить, когда письмо уходит на почту.');}
+ catch(e){pushStatus('Не получилось: '+e.message);}};
+$('pushTest').onclick=async()=>{const sub=store.get(PUSH_KEY,null);if(!sub){pushStatus('Сначала нажмите «Включить уведомления».');return;}
+ pushStatus('Отправляю пробное уведомление…');try{await pushTestSend(sub);pushStatus('Отправлено — уведомление должно прийти через несколько секунд.');}
+ catch(e){if(/устарела/.test(e.message))store.set(PUSH_KEY,null);pushStatus('Не получилось: '+e.message);}};
+$('pushKeys').onclick=async()=>{try{const k=pushUrl()?await fetch(pushUrl()).then(r=>r.json()).catch(()=>({})):{};
+  if(k.key&&!confirm('Ключи в Netlify уже заданы. Создать новые? Тогда после замены уведомления нужно будет включить заново на всех устройствах.'))return;
+  const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+  $('vPub').value=b64u(await crypto.subtle.exportKey('raw',kp.publicKey));$('vPriv').value=(await crypto.subtle.exportKey('jwk',kp.privateKey)).d;$('pushOut').hidden=false;}
+ catch(e){pushStatus('Не удалось создать ключи: '+e.message);}};
+document.querySelectorAll('[data-cp]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText($(b.dataset.cp).value);b.textContent='Скопировано';setTimeout(()=>b.textContent='Копировать',1500);}catch{$(b.dataset.cp).select();}});
+$('openSet').addEventListener('click',()=>{$('pushOut').hidden=true;$('vPriv').value='';setTimeout(()=>pushStatus(),0);});
 draw();total();
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.__app={get chat(){return chat}};
