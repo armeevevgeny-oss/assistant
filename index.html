@@ -304,7 +304,7 @@ function packUrl(j){const cup=j.shape==='cup',dims=cup?[j.tD,j.bD,j.h]:[j.tL,j.t
  const q=new URLSearchParams({dims:dims.join('x')});if(cup)q.set('shape','cup');if(['film','cap','both'].includes(j.lid))q.set('lid',j.lid);
  for(const k of ['rim','capH','skirt'])if(j[k]!=null&&+j[k]>=0)q.set(k,+j[k]);if(['in','flat','dome'].includes(j.panel))q.set('panel',j.panel);
  if(j.look&&typeof j.look==='object')q.set('look',JSON.stringify(j.look));if(j.art&&typeof j.art==='object')q.set('art',JSON.stringify(j.art));if(+j.ml>0)q.set('ml',+j.ml);if(['h','plan','all'].includes(j.fit))q.set('fit',j.fit);if(+j.fill>0)q.set('fill',+j.fill);return 'pack.html?'+q.toString();}
-function sysText(){const d=new Date();return S.sys+sigRule()+PACK_RULE+`\n\nСейчас: ${d.toLocaleString('ru-RU',{dateStyle:'full',timeStyle:'short'})}, часовой пояс ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`;}
+function sysText(){const d=new Date();return S.sys+sigRule()+PACK_RULE+JOB_RULE+`\n\nСейчас: ${d.toLocaleString('ru-RU',{dateStyle:'full',timeStyle:'short'})}, часовой пояс ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`;}
 function asClaude(){return chat.filter(m=>!m.error).map(m=>{if(m.role==='assistant')return{role:'assistant',content:m.text||'—'};
  const c=[];(m.att||[]).forEach(a=>{if(a.lost)c.push({type:'text',text:`[Файл «${a.name}» был в чате раньше, но после перезагрузки недоступен]`});
   else if(a.kind==='image')c.push({type:'image',source:{type:'base64',media_type:a.mime,data:a.data}});
@@ -319,7 +319,7 @@ function asGPT(){return chat.filter(m=>!m.error).map(m=>{if(m.role==='assistant'
  c.push({type:'input_text',text:m.text||'(без текста)'});return{role:'user',content:c};});}
 function withTimeout(ms){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);return{signal:c.signal,done:()=>clearTimeout(t)};}
 async function http(url,opt){const t=withTimeout(180000);try{const r=await fetch(url,{...opt,signal:t.signal});const body=await r.text();let j=null;try{j=JSON.parse(body)}catch{}
- if(!r.ok){const e=Error((j&&j.error&&(j.error.message||j.error.type))||body.slice(0,200)||r.statusText);e.status=r.status;throw e;}return j;}
+ if(!r.ok){const e=Error((j&&j.error&&(typeof j.error==='string'?j.error:(j.error.message||j.error.type)))||body.slice(0,200)||r.statusText);e.status=r.status;throw e;}return j;}
  catch(e){if(e.name==='AbortError'){const x=Error('нет ответа 3 минуты');x.status='timeout';throw x;}if(!e.status){e.status='сеть';}throw e;}finally{t.done();}}
 async function callClaude(){
  if(!S.kA){const e=Error('нет ключа Anthropic');e.status='ключ';throw e;}
@@ -339,6 +339,22 @@ async function callGPT(){
 const why=e=>({401:'неверный ключ',403:'нет доступа',429:'превышен лимит',500:'ошибка сервера',502:'ошибка сервера',503:'сервис недоступен',529:'перегружен',timeout:'нет ответа',сеть:'нет связи',ключ:'нет ключа'}[e.status]||('ошибка '+e.status))+(e.message?` — ${e.message}`:'');
 
 // ---------------- отправка ----------------
+// ---------------- исследование на сервере (запускается по смыслу запроса, без кнопок) ----------------
+const JOB_RULE=`\n\nИССЛЕДОВАНИЯ НА СЕРВЕРЕ\nЕсли для ответа нужны свежие данные из интернета и источники — исследование рынка, конкурентов, цен, трендов, регулирования, отрасли или компании, проверка фактов, — или я прошу отчёт либо презентацию «с исследованием», не отвечай по памяти. Напиши одну короткую фразу, что запускаешь исследование и что придёт на почту, и дай блок \`\`\`job с JSON {"type":"research","task":"полная самодостаточная постановка для исследователя: что выяснить, по каким странам и периоду, для кого и зачем, что нужно на выходе; включи нужный контекст из нашего разговора и приложенных файлов","slides":0,"depth":"full","domains":[],"country":"","lang":""}. domains — только если я ограничиваю поиск определёнными сайтами или изданиями: перечисли их домены без https:// (до 30; для «узбекоязычных изданий» и т. п. — подбери основные издания этого языка и страны и назови их мне в своей фразе); country — двухбуквенный код страны, если исследование про одну страну; lang — язык поисковых запросов, если я его задаю. slides — сколько слайдов презентации нужно (0 — без презентации; если презентацию просят без числа — 10). depth "quick" — только если я прошу быстро или коротко. Если неясно, что именно исследовать, и есть риск сделать не то, — сначала задай 1–2 уточняющих вопроса, без блока. Простые вопросы, на которые хватает знаний, и презентации по моим данным без поиска — делай сам, как обычно.`;
+function lastUserAtt(){for(let i=chat.length-1;i>=0;i--)if(chat[i].role==='user')return chat[i].att||[];return [];}
+async function launchResearch(job){
+ const fail=t=>{chat.push({role:'assistant',error:true,text:'Исследование не запустилось: '+t});};
+ if(!S.mailUrl||!S.mailTok)return fail('нужна почта — «Настройки» → адрес и ключ отправки');
+ if(!S.kA)return fail('нужен ключ Anthropic в настройках');
+ const att=lastUserAtt();
+ const ctx=[...chat.filter(m=>!m.error&&!m.job).slice(-8,-1).map(m=>(m.role==='user'?'Пользователь: ':'Ассистент: ')+String(m.text||'').slice(0,4000)),
+  ...att.filter(a=>a.kind==='text').map(a=>`Файл «${a.name}»:\n${a.text.slice(0,60000)}`)].join('\n\n');
+ const skipped=att.filter(a=>a.kind!=='text').map(a=>a.name);
+ try{const j=await http(S.mailUrl.replace(/\/send\/?(\?.*)?$/,'/research'),{method:'POST',headers:{'content-type':'application/json','x-app-token':S.mailTok,'x-anthropic-key':S.kA},
+   body:JSON.stringify({task:String(job.task||''),slides:+job.slides||0,depth:job.depth,domains:job.domains,country:job.country,lang:job.lang,context:ctx,model:S.mA,push:store.get(PUSH_KEY,null)||undefined})});
+  chat.push({role:'assistant',job:true,ts:Date.now(),cost:0,text:`🔎 Исследование запущено на сервере${+job.slides?` — отчёт и презентация на ${+job.slides} слайдов`:''}. Придёт на почту примерно через ${j.eta||'10 минут'}${store.get(PUSH_KEY,null)?', о готовности сообщит уведомление':''}. Приложение можно закрыть.\n\n**Задача:** ${String(job.task||'').slice(0,600)}`+(Array.isArray(job.domains)&&job.domains.length?`\n\n**Только сайты:** ${job.domains.slice(0,30).map(esc).join(', ')}`:'')+(job.lang?`\n**Язык поиска:** ${esc(job.lang)}`:'')+(skipped.length?`\n\nФото и PDF в исследование пока не передаются: ${skipped.join(', ')}.`:'')});}
+ catch(e){let m=e.message||'';try{m=JSON.parse(m).error||m;}catch{}fail(m||why(e));}}
+
 async function send(){
  const text=$('inp').value.trim();if(busy||(!text&&!pending.length))return;
  busy=true;$('send').disabled=true;
@@ -348,7 +364,9 @@ async function send(){
  try{
   if(S.mode!=='gpt'){try{res=await callClaude();}catch(e){if(S.mode==='claude')throw e;fall='Claude: '+why(e);wait.innerHTML='<div class="typing">Claude не ответил, спрашиваю ChatGPT…</div>';}}
   if(!res)res=await callGPT();
-  chat.push({role:'assistant',text:res.text,model:res.model,inTok:res.inTok,outTok:res.outTok,cost:res.cost+stt,stt,fall,priced:res.priced,ts:Date.now()});
+  let job=null;const jm=res.text.match(/```job[^\n]*\n([\s\S]*?)```/);if(jm){try{job=JSON.parse(jm[1]);}catch{}res.text=res.text.replace(jm[0],'').trim()||'Запускаю исследование.';}
+  chat.push({role:'assistant',intro:!!job,text:res.text,model:res.model,inTok:res.inTok,outTok:res.outTok,cost:res.cost+stt,stt,fall,priced:res.priced,ts:Date.now()});
+  if(job&&job.task){wait.innerHTML='<div class="typing">Запускаю исследование…</div>';await launchResearch(job);}
  }catch(e){chat.push({role:'assistant',error:true,text:'Не получилось: '+why(e)+(fall?`\n(${fall})`:''),cost:stt});}
  wait.remove();busy=false;$('send').disabled=false;saveChat();draw();total();
 }
@@ -448,11 +466,13 @@ function answerActions(m,el){
   sel.innerHTML=L.map(x=>`<option value="${esc(x.n)}">Подпись: ${esc(x.n)}</option>`).join('')+'<option value="">Без подписи</option>';sel.value=curN;
   sel.onchange=()=>{m.sig=sel.value;saveChat();draw();};acts.append(sel);}
  return acts;}
-function metaLine(m){if(m.error)return '';const name=NAMES[m.model]||NAMES[(m.model||'').replace(/-\d{8}$/,'')]||m.model;
+function metaLine(m){if(m.error)return '';if(m.job)return `Исследование на сервере · запущено ${new Date(m.ts).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})} · стоимость будет в письме`;const name=NAMES[m.model]||NAMES[(m.model||'').replace(/-\d{8}$/,'')]||m.model;
  let s=`Ответил: <b>${esc(name)}</b> · ${m.inTok.toLocaleString('ru-RU')} → ${m.outTok.toLocaleString('ru-RU')} токенов · ${m.priced?money(m.cost):'цена модели не задана в настройках'}`;
  if(m.stt)s+=` (в т. ч. расшифровка голоса ${money(m.stt)})`;if(m.sent)s+=` · отправлено на почту ${new Date(m.sent).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;
  if(m.fall)s+=`<br><span class="fall">Claude не ответил (${esc(m.fall.replace(/^Claude: /,''))}) — сработал резерв</span>`;return s;}
-const CMDS=[['Сводка голосовых','Вот голосовые от начальников смен. Что из этого мне решить сегодня? Дай таблицу: от кого, суть, что нужно от меня, срок.'],
+const CMDS=[['Исследование + презентация','Исследуй рынок пластиковой упаковки для мороженого в Казахстане: объём, игроки, форматы, тренды — и сделай презентацию на 10 слайдов для встречи с клиентом.'],
+ ['Исследование рынка','Исследуй рынок пластиковой упаковки для мороженого в Казахстане и Узбекистане: объём и динамика, основные производители упаковки и мороженого, форматы и материалы, тренды и регулирование. Нужен отчёт для разговора с клиентом.'],
+ ['Сводка голосовых','Вот голосовые от начальников смен. Что из этого мне решить сегодня? Дай таблицу: от кого, суть, что нужно от меня, срок.'],
  ['Разбор входящих','Разбери эти письма: срочно, делегировать (кому), к сведению, удалить. К срочным — черновики ответов.'],
  ['Письмо коллеге','Напиши Петрову, что совещание по графику ППР переносится на четверг, и попроси обновлённый график.'],
  ['Проверка таблицы','Проверь таблицу на ошибки, вытащи простои линии 2 за ноябрь и посчитай долю от фонда времени. Ошибки — с номерами строк, итог — блоком csv.'],
@@ -476,7 +496,7 @@ function draw(){
  chat.forEach(m=>{const d=document.createElement('div');d.className='msg '+(m.role==='user'?'u':'a');
   if(m.role==='user'){d.innerHTML=`<div class="bub">${esc(m.text||'')}${(m.att||[]).length?`<div class="att">${m.att.map(a=>`<span>${esc(a.name)}${a.lost?' (недоступен)':''}</span>`).join('')}</div>`:''}</div>`;}
   else{const b=document.createElement('div');b.className='bub'+(m.error?' err':'');b.innerHTML=m.error?esc(m.text):md(withSig(m));d.append(b);
-   if(!m.error){fileButtons(b);b.prepend(cpyBtn(()=>withSig(m)));d.append(answerActions(m,b));}const meta=document.createElement('div');meta.className='meta';meta.innerHTML=metaLine(m);d.append(meta);}
+   if(!m.error&&!m.job&&!m.intro){fileButtons(b);b.prepend(cpyBtn(()=>withSig(m)));d.append(answerActions(m,b));}const meta=document.createElement('div');meta.className='meta';meta.innerHTML=metaLine(m);d.append(meta);}
   L.append(d);});
  scrollEnd();}
 function scrollEnd(){const s=$('scroll');s.scrollTop=s.scrollHeight;}
