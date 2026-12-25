@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сравнение вариантов упаковки</title>
+<meta name="color-scheme" content="light dark">
+<style>
+:root{--bg:light-dark(#f2f2f2,#141517);--panel:light-dark(#fff,#1d1f22);--ink:light-dark(#1a1a1a,#ececec);--sub:light-dark(#5c5c5c,#a3a3a3);--line:light-dark(#dcdcdc,#33363b);--acc:#ec1b2f}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.top h1{font-size:18px;margin:0 12px 0 0}
+.top .sp{flex:1}
+button{font:inherit;min-height:38px;padding:6px 14px;border-radius:10px;border:1px solid light-dark(#bdbdbd,#4a4c50);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.hint{font-size:13px;color:var(--sub)}
+.cols{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px;min-height:0}
+.col{display:flex;flex-direction:column;min-height:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel)}
+.col .lab{display:flex;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--line);font-weight:700}
+.col .lab b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--panel)}
+.col:last-child .lab b{background:var(--acc);color:#fff}
+iframe{flex:1;width:100%;border:0;min-height:0;background:var(--bg)}
+.small{display:none;padding:24px;text-align:center}
+@media(max-width:1099px){.cols{display:none}.small{display:block}}
+</style>
+</head>
+<body>
+<div class="top">
+ <h1>Сравнение вариантов</h1>
+ <span class="hint">Оба макета вращаются вместе; поля, которые отличаются, подсвечены</span>
+ <span class="sp"></span>
+ <button id="resetB" title="Сделать Б точной копией А">Б = А</button>
+ <button id="swap">Поменять местами</button>
+ <button id="png">Картинка сравнения PNG</button>
+ <button id="keepA">Оставить А</button>
+ <button id="keepB" class="pri">Оставить Б</button>
+</div>
+<div class="cols">
+ <div class="col"><div class="lab"><b>А</b><span id="tA">Исходный вариант</span></div><iframe id="fA" title="Вариант А"></iframe></div>
+ <div class="col"><div class="lab"><b>Б</b><span id="tB">Изменённый вариант</span></div><iframe id="fB" title="Вариант Б"></iframe></div>
+</div>
+<div class="small">Сравнение двух вариантов работает на компьютере: на узком экране два макета рядом не помещаются. <a id="back" href="pack.html">Вернуться к макету</a></div>
+<script>
+const q=new URLSearchParams(location.search),PACK=(q.get('p')||'pack.html').replace(/[^\w.\-]/g,'')||'pack.html',PWA=q.has('pwa');
+const KEYS=['pack.dims','pack.dims.tray','pack.dims.cup','pack.look','pack.fill','pack.lid','pack.art','pack.tab'];
+const ls={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
+const sfx=(k,n)=>n?k+'@'+n:k;
+// картинки «Оформления с ИИ» лежат в IndexedDB — копируем их вместе с настройками
+const idb=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('pack3d',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));
+ return{async get(k){try{const db=await open();return await new Promise(res=>{const t=db.transaction('kv').objectStore('kv').get(k);t.onsuccess=()=>res(t.result);t.onerror=()=>res(undefined);});}catch{return undefined}},
+  async set(k,v){try{const db=await open();await new Promise(res=>{const t=db.transaction('kv','readwrite');v===undefined?t.objectStore('kv').delete(k):t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=res;});}catch{}}};})();
+async function copyVariant(from,to){for(const k of KEYS)ls.set(sfx(k,to),ls.get(sfx(k,from)));await idb.set(sfx('art:last',to),await idb.get(sfx('art:last',from)));}
+async function swapVariants(){const tmp='T';await copyVariant('A',tmp);await copyVariant('B','A');await copyVariant(tmp,'B');for(const k of KEYS)ls.set(sfx(k,tmp),null);await idb.set(sfx('art:last',tmp),undefined);}
+const fA=document.getElementById('fA'),fB=document.getElementById('fB'),frame={A:fA,B:fB};
+const src=n=>PACK+'?embed='+n;
+const back=()=>PACK+(PWA?'?pwa=1':'');
+document.getElementById('back').href=back();
+let ext={A:0,B:0},ref=0,state={A:null,B:null};
+const send=(n,msg)=>{try{frame[n].contentWindow.postMessage(msg,location.origin);}catch{}};
+const other=n=>n==='A'?'B':'A';
+addEventListener('message',e=>{if(e.origin!==location.origin)return;const d=e.data||{},n=d.from;if(n!=='A'&&n!=='B')return;
+ if(e.source!==frame[n].contentWindow)return;
+ if(d.type==='ready'){if(n==='B')send('B',{type:'autoOff'});if(ref)send(n,{type:'scale',ref});if(state[other(n)])send(n,{type:'other',state:state[other(n)]});}
+ else if(d.type==='extent'){ext[n]=d.ext;const r=Math.max(ext.A,ext.B);if(Math.abs(r-ref)>.01){ref=r;send('A',{type:'scale',ref});send('B',{type:'scale',ref});}}
+ else if(d.type==='cam'||d.type==='show'||d.type==='tab'||d.type==='scroll')send(other(n),d);
+ else if(d.type==='state'){state[n]=d.state;send(other(n),{type:'other',state:d.state});}
+ else if(d.type==='snapped'){snaps[n]=d;if(snaps.A&&snaps.B)composePng();}});
+function load(){ext={A:0,B:0};ref=0;state={A:null,B:null};fA.src=src('A');fB.src=src('B');}
+(async()=>{
+ if(q.has('new')||!ls.get('pack.dims@A')){await copyVariant(null,'A');await copyVariant(null,'B');q.delete('new');history.replaceState(null,'','?'+q.toString());}
+ load();})();
+document.getElementById('resetB').onclick=async()=>{await copyVariant('A','B');fB.src=src('B');};
+document.getElementById('swap').onclick=async()=>{await swapVariants();load();};
+async function keep(n){await copyVariant(n,null);location.href=back();}
+document.getElementById('keepA').onclick=()=>keep('A');
+document.getElementById('keepB').onclick=()=>keep('B');
+// общая картинка: два ракурса рядом, подписи и объёмы
+let snaps={};
+document.getElementById('png').onclick=()=>{snaps={};send('A',{type:'snap'});send('B',{type:'snap'});};
+async function composePng(){const imgs=await Promise.all(['A','B'].map(n=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=snaps[n].img;})));
+ const w=Math.max(imgs[0].width,imgs[1].width),h=Math.max(imgs[0].height,imgs[1].height),pad=24,head=70,foot=110,c=document.createElement('canvas');
+ c.width=w*2+pad*3;c.height=h+head+foot;const x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,c.width,c.height);
+ ['A','B'].forEach((n,i)=>{const ox=pad+i*(w+pad);x.drawImage(imgs[i],ox+(w-imgs[i].width)/2,head);
+  x.fillStyle=i?'#ec1b2f':'#1a1a1a';x.beginPath();x.arc(ox+18,head/2,16,0,Math.PI*2);x.fill();x.fillStyle='#fff';x.font='700 18px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(i?'Б':'А',ox+18,head/2);
+  x.fillStyle='#1a1a1a';x.textAlign='left';x.font='700 20px Arial';x.fillText(snaps[n].title,ox+44,head/2);
+  x.font='15px Arial';x.fillStyle='#444';x.textBaseline='top';const lines=[snaps[n].dims,...String(snaps[n].vol).split('\n')];lines.forEach((t,j)=>x.fillText(String(t).slice(0,110),ox,head+h+12+j*22));});
+ c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='sravnenie-variantov.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);},'image/png');}
+</script>
+</body>
+</html>
