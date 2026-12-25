@@ -28,6 +28,12 @@ main{max-width:1680px;margin:0 auto;padding:8px max(2.5vw,16px) 32px;display:gri
 @media(min-width:1001px){.stage{position:sticky;top:12px}}
 @media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
 [hidden]{display:none!important}
+#cmpBtn{display:none}@media(min-width:1100px){html:not(.embed) #cmpBtn{display:inline-flex}}
+html.embed header>p,html.embed #back{display:none}html.embed header{padding-top:8px}html.embed h1{font-size:20px}
+html.embed main{padding-top:0}
+html.embed .tabs{flex-wrap:wrap;overflow:visible}
+.diff{outline:2px solid #f59e0b!important;outline-offset:1px;background-color:color-mix(in srgb,#f59e0b 12%,transparent)!important}
+.oth{display:block;font-size:12px;color:#b45309;font-weight:600}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:0;z-index:5;background:var(--bg);padding:4px 0 10px}
 .tabs button{flex:none;min-height:40px;padding:6px 14px;font-size:15px}
 .tabs button[aria-selected=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
@@ -75,6 +81,7 @@ canvas:active{cursor:grabbing}
   <button data-v="back">Сзади</button>
   <button data-v="top">Сверху</button>
   <span class="sep"></span>
+  <button id="cmpBtn" title="Два варианта рядом: размеры, дизайн, расчёты">Сравнить два варианта</button>
   <button id="shot">Сохранить ракурс PNG</button>
  </div>
  <div class="ctrl seg" role="group" aria-label="Укупорка">
@@ -278,6 +285,14 @@ legend{font-weight:700;padding:0 6px}
  </div>
 </section>
 <script>
+// Режим сравнения: страница открыта внутри compare.html как вариант А или Б.
+// Свои настройки у каждого варианта: ключи хранилища pack.* получают суффикс @A / @B.
+const EMBED=(()=>{const v=new URLSearchParams(location.search).get('embed');return v==='A'||v==='B'?v:null;})();
+if(EMBED){document.documentElement.classList.add('embed');const P=Storage.prototype,nk=k=>/^pack\./.test(k)?k+'@'+EMBED:k;
+ for(const m of ['getItem','removeItem'])P[m]=(f=>function(k){return f.call(this,nk(k));})(P[m]);
+ P.setItem=(f=>function(k,v){return f.call(this,nk(k),v);})(P.setItem);}
+const toParent=msg=>{if(EMBED)try{parent.postMessage({...msg,from:EMBED},location.origin);}catch{}};
+let SCALE_REF=0;
 {
 'use strict';
 // ---------- размеры лотка, мм ----------
@@ -363,7 +378,7 @@ function build(d){
  d=norm0(d);DIMS={...d};const rim=d.rim;const R=(o,r)=>({w:o.w,d:o.d,r:Math.max(1,Math.min(r,Math.min(o.w,o.d)/2-.5))});
  const cup=d.shape==='cup',rT=cup?d.tL/2:d.rT!=null?d.rT:autoR(d).rT,rB=cup?d.bL/2:d.rB!=null?d.rB:autoR(d).rB,sT=rT/16,sB=rB/11;
  H=d.h-4;FL=d.h-1.5;LID=d.h-1.25;Y0=-(LID/2);
- S=0.016*120/Math.max(d.tL,d.tW*1.2,d.h*1.5);
+ const ext=Math.max(d.tL,d.tW*1.2,d.h*1.5);S=0.016*120/Math.max(ext,SCALE_REF||0);toParent({type:'extent',ext});
  RIM_OUT=R({w:d.tL,d:d.tW},rT);RIM_IN=R({w:d.tL-2*rim,d:d.tW-2*rim},rT-rim+.5);TOP=R({w:d.tL-2*rim+3,d:d.tW-2*rim+3},rT-rim+2);
  BOT=R({w:d.bL,d:d.bW},rB);IN_BOT=R({w:d.bL-3,d:d.bW-3},rB-1.5);
  oBot=outline(BOT);oTop=outline(TOP);N=oBot.length;
@@ -578,7 +593,7 @@ function draw(){
  gl.disable(gl.BLEND);gl.depthMask(true);
  dirty=false;
 }
-function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(auto&&!drag){yaw+=dt*.45;dirty=true;}if(Math.abs(exT-ex)>.002){ex+=(exT-ex)*Math.min(1,dt*7);if(Math.abs(exT-ex)<.002)ex=exT;dirty=true;}if(dirty)draw();requestAnimationFrame(loop);}
+function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(auto&&!drag){yaw+=dt*.45;dirty=true;}if(Math.abs(exT-ex)>.002){ex+=(exT-ex)*Math.min(1,dt*7);if(Math.abs(exT-ex)<.002)ex=exT;dirty=true;}if(dirty){draw();camTick();}requestAnimationFrame(loop);}
 let ART={on:false,parts:['label','lid','cap'],q:'medium'},AIMG={wall:null,top:null},BRAND={logo:null,color:null};
 const custom={label:null,lid:null,cap:null};
 function paint(kind){const big=kind==='label',W=big?WRAP_W:LID_W,Hh=big?WRAP_H:kind==='cap'?Math.round(LID_W*CAP_D/CAP_W):LID_H;
@@ -613,7 +628,43 @@ async function save(name,canvas){
  if(d){try{await d.save({filename:name,data:blob});}catch(e){if(e&&e.code!=='declined')status.textContent='Не удалось сохранить файл здесь. Откройте страницу в браузере.';}return;}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
-document.getElementById('shot').onclick=()=>{draw();save('pashtet-N-rakurs.png',cv);};
+document.getElementById('shot').onclick=()=>{draw();save('upakovka-rakurs.png',cv);};
+document.getElementById('cmpBtn').onclick=()=>{const q=new URLSearchParams(location.search),f=location.pathname.split('/').pop()||'index.html';
+ location.href='compare.html?new=1&p='+encodeURIComponent(f)+(q.has('pwa')?'&pwa=1':'');};
+// ---- синхронизация с другим вариантом (только в режиме сравнения) ----
+let camSent='',showSync=null;window.__cam=()=>({yaw,pitch,zoom,show,auto});
+const camKey=()=>[yaw,pitch,zoom].map(v=>v.toFixed(3)).join(',');
+function camTick(){const k=camKey();if(EMBED&&k!==camSent){camSent=k;toParent({type:'cam',yaw,pitch,zoom});}}
+if(EMBED){
+ addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==parent)return;const d=e.data||{};
+  if(d.type==='cam'){yaw=d.yaw;pitch=d.pitch;zoom=d.zoom;camSent=camKey();if(auto)setAuto(false);dirty=true;}
+  else if(d.type==='scale'){if(Math.abs((d.ref||0)-SCALE_REF)>.01){SCALE_REF=d.ref;applyDims(DIMS);}}
+  else if(d.type==='show'){if(show!==d.show){showSync=d.show;document.querySelector(`[data-show=${d.show}]`)?.click();showSync=null;}}
+  else if(d.type==='tab'){window.__showTab&&window.__showTab(d.id,true);}
+  else if(d.type==='other'){markDiff(d.state);}
+  else if(d.type==='snap'){draw();toParent({type:'snapped',img:cv.toDataURL('image/png'),title:document.getElementById('ttl').textContent,dims:document.getElementById('dimTxt').textContent,vol:document.getElementById('volTag').innerText});}
+  else if(d.type==='autoOff'){setAuto(false);}
+  else if(d.type==='scroll'){scrollSync=true;scrollTo({top:d.y*(document.documentElement.scrollHeight-innerHeight),behavior:'instant'});setTimeout(()=>scrollSync=false,80);}});
+ let scrollSync=false,scT=0;addEventListener('scroll',()=>{if(scrollSync)return;cancelAnimationFrame(scT);scT=requestAnimationFrame(()=>{const m=document.documentElement.scrollHeight-innerHeight;toParent({type:'scroll',y:m>0?scrollY/m:0});});},{passive:true});
+ document.querySelectorAll('[data-show]').forEach(b=>b.addEventListener('click',()=>{if(!showSync)toParent({type:'show',show:b.dataset.show});}));
+ let stT=0;const pushState=()=>{clearTimeout(stT);stT=setTimeout(()=>toParent({type:'state',state:collectState()}),250);};
+ document.addEventListener('input',pushState,true);document.addEventListener('change',pushState,true);document.addEventListener('click',pushState,true);addEventListener('traychange',pushState);
+ setTimeout(pushState,600);toParent({type:'ready'});
+}
+function collectState(){const inputs={};document.querySelectorAll('#panel input[id],#panel select[id],#panel textarea[id]').forEach(e=>{if(e.type==='file'||e.type==='password')return;inputs[e.id]=e.type==='checkbox'?String(e.checked):e.value;});
+ document.querySelectorAll('#panel .sg').forEach((g,i)=>{const on=g.querySelector('[aria-pressed=true]');const k=g.querySelector('[data-shape]')?'shape':g.querySelector('[data-look]')?.dataset.look.split(':')[0];if(k)inputs['grp:'+k]=on?on.textContent:'';});
+ document.querySelectorAll('[data-lid]').forEach(b=>{if(b.getAttribute('aria-pressed')==='true')inputs['grp:lid']=b.textContent;});
+ const rows={};document.querySelectorAll('#techT tr').forEach(r=>{const c=r.cells;if(c.length>1)rows[c[0].textContent]=c[1].childNodes[0]?.textContent??c[1].textContent;});
+ const res={};document.querySelectorAll('#res>div').forEach(d=>{const l=d.querySelector('span')?.textContent,v=d.querySelector('b')?.textContent;if(l)res[l]=v;});
+ return{inputs,rows,res};}
+let OTHER=null;
+function markDiff(st){if(st)OTHER=st;if(!OTHER)return;const o=OTHER,nm=EMBED==='A'?'Б':'А';
+ document.querySelectorAll('#panel input[id],#panel select[id],#panel textarea[id]').forEach(e=>{if(!(e.id in o.inputs))return;const v=e.type==='checkbox'?String(e.checked):e.value,d=v!==o.inputs[e.id];e.classList.toggle('diff',d);if(d)e.title=`В варианте ${nm}: ${o.inputs[e.id]||'пусто'}`;else e.removeAttribute('title');});
+ document.querySelectorAll('#panel .sg').forEach(g=>{const k=g.querySelector('[data-shape]')?'shape':g.querySelector('[data-look]')?.dataset.look.split(':')[0];if(!k||!(('grp:'+k) in o.inputs))return;const on=g.querySelector('[aria-pressed=true]');g.classList.toggle('diff',(on?on.textContent:'')!==o.inputs['grp:'+k]);});
+ const lg=document.querySelector('[data-lid]')?.parentElement;if(lg&&'grp:lid' in o.inputs){const on=lg.querySelector('[aria-pressed=true]');lg.classList.toggle('diff',(on?on.textContent:'')!==o.inputs['grp:lid']);}
+ document.querySelectorAll('#techT tr').forEach(r=>{const c=r.cells;if(c.length<2)return;c[1].querySelector('.oth')?.remove();const ov=o.rows[c[0].textContent],mv=c[1].textContent;r.classList.toggle('diff',ov!=null&&ov!==mv);if(ov!=null&&ov!==mv){const sm=document.createElement('small');sm.className='oth';sm.textContent=`${nm}: ${ov}`;c[1].append(sm);}});
+ document.querySelectorAll('#res>div').forEach(dv=>{dv.querySelector('.oth')?.remove();const l=dv.querySelector('span')?.textContent,v=dv.querySelector('b')?.textContent;const ov=o.res[l];dv.classList.toggle('diff',ov!=null&&ov!==v);if(ov!=null&&ov!==v){const sm=document.createElement('small');sm.className='oth';sm.textContent=`${nm}: ${ov}`;dv.append(sm);}});}
+addEventListener('traychange',()=>setTimeout(()=>markDiff(),50));
 document.getElementById('tWrap').onclick=()=>save('shablon-razvertki.png',drawWrap(WRAP_W,WRAP_H,true));
 document.getElementById('tLid').onclick=()=>save('shablon-kryshki.png',drawLid(LID_W,LID_H,true));
 document.getElementById('reset').onclick=sample;
@@ -672,8 +723,8 @@ document.getElementById('cCap').oninput=e=>setLook({capColor:e.target.value,cap:
 lookUI();
 // ---------- оформление с ИИ ----------
 const idb=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('pack3d',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));
- return{async get(k){try{const db=await open();return await new Promise(res=>{const t=db.transaction('kv').objectStore('kv').get(k);t.onsuccess=()=>res(t.result);t.onerror=()=>res(undefined);});}catch{return undefined;}},
-  async set(k,v){try{const db=await open();await new Promise(res=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>res();});}catch{}}};})();
+ return{async get(k){if(EMBED&&k==='art:last')k+='@'+EMBED;try{const db=await open();return await new Promise(res=>{const t=db.transaction('kv').objectStore('kv').get(k);t.onsuccess=()=>res(t.result);t.onerror=()=>res(undefined);});}catch{return undefined;}},
+  async set(k,v){if(EMBED&&k==='art:last')k+='@'+EMBED;try{const db=await open();await new Promise(res=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>res();});}catch{}}};})();
 const $a=id=>document.getElementById(id);
 const AF={brand:'aBrand',product:'aProd',sub:'aSub',weight:'aWeight',wall:'aWall',top:'aTop',lidText:'aLid',style:'aStyle'};
 const artKey=s=>{let h=5381;for(const ch of s)h=((h<<5)+h+ch.charCodeAt(0))|0;return 'art:'+(h>>>0).toString(36);};
@@ -830,7 +881,7 @@ addEventListener('traychange',syncTray);syncTray();
 (()=>{const panel=document.getElementById('panel'),nav=document.getElementById('tabs'),tech=document.getElementById('techCard'),calc=document.getElementById('calcCard');
  panel.append(calc);panel.append(tech);
  const T=[['dims','Размеры','dimsCard'],['look','Вид деталей','lookCard'],['art','Оформление ИИ','artCard'],['files','Свои файлы','filesCard'],['box','Короб и паллета','calcCard'],['tech','Для технолога','techCard'],['about','О макете','aboutCard']];
- const show=id=>{T.forEach(([k,,c])=>{const on=k===id,el=document.getElementById(c);el.hidden=!on;nav.querySelector(`[data-tab=${k}]`).setAttribute('aria-selected',String(on));});try{localStorage.setItem('pack.tab',id);}catch{}};
+ const show=(id,remote)=>{if(!remote&&typeof toParent==='function')toParent({type:'tab',id});T.forEach(([k,,c])=>{const on=k===id,el=document.getElementById(c);el.hidden=!on;nav.querySelector(`[data-tab=${k}]`).setAttribute('aria-selected',String(on));});try{localStorage.setItem('pack.tab',id);}catch{}};
  T.forEach(([k,l,c])=>{const b=document.createElement('button');b.type='button';b.textContent=l;b.dataset.tab=k;b.setAttribute('role','tab');b.setAttribute('aria-controls',c);document.getElementById(c).setAttribute('role','tabpanel');b.onclick=()=>show(k);nav.append(b);});
  window.__showTab=show;let first='dims';try{const v=localStorage.getItem('pack.tab');if(T.some(t=>t[0]===v))first=v;}catch{}
  if(new URLSearchParams(location.search).get('art'))first='art';show(first);})();
