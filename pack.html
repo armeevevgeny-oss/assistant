@@ -29,6 +29,12 @@ main{max-width:1680px;margin:0 auto;padding:8px max(2.5vw,16px) 32px;display:gri
 @media(min-width:1001px){.stage{position:sticky;top:12px}}
 @media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
 [hidden]{display:none!important}
+#vMic{position:absolute;right:12px;bottom:12px;z-index:3;min-height:52px;height:52px;min-width:52px;padding:0 14px;border-radius:26px;border:0;background:linear-gradient(150deg,#f72a37,#c5001a);color:#fff;box-shadow:0 6px 16px #ce05194d;justify-content:center;font-variant-numeric:tabular-nums}
+#vMic svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#vMic.rec{background:#b42318}#vMic.busy{opacity:.7}
+#vBar{display:grid;gap:8px;margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+#vBar textarea{width:100%;min-height:60px;resize:vertical;font:inherit;font-size:16px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#vBar .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#vBar small{color:var(--sub)}
 #cmpBtn{display:none}@media(min-width:1100px){html:not(.embed) #cmpBtn{display:inline-flex}}
 html.embed header>p,html.embed #back{display:none}html.embed header{padding-top:8px}html.embed h1{font-size:20px}
 html.embed main{padding-top:0}
@@ -74,6 +80,7 @@ canvas:active{cursor:grabbing}
   <div class="drop">Отпустите картинку — она ляжет на лоток</div>
   <div id="status">Загружаем 3D…</div>
   <div id="volTag" aria-live="polite"></div>
+  <button id="vMic" type="button" hidden title="Сказать правку ассистенту: «сделай высоту 80», «поменяй название на…»" aria-label="Правка голосом"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span id="vMicT"></span></button>
  </div>
  <div class="ctrl">
   <button id="auto" aria-pressed="true">Пауза</button>
@@ -85,6 +92,8 @@ canvas:active{cursor:grabbing}
   <button id="cmpBtn" title="Два варианта рядом: размеры, дизайн, расчёты">Сравнить два варианта</button>
   <button id="shot">Сохранить ракурс PNG</button>
  </div>
+ <div id="vBar" hidden aria-live="polite"><small id="vSt"></small><textarea id="vTxt" aria-label="Правка для ассистента"></textarea>
+  <div class="row"><button id="vSend" class="pri" style="background:var(--acc,#da1026);color:#fff;border-color:transparent">Отправить ассистенту</button><button id="vRetry" hidden>Повторить расшифровку</button><button id="vCancel">Отмена</button></div></div>
  <div class="ctrl seg" role="group" aria-label="Укупорка">
   <span class="lab">Укупорка</span>
   <button data-lid="film" aria-pressed="true">Запайка плёнкой</button>
@@ -637,8 +646,8 @@ async function save(name,canvas){
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
 document.getElementById('shot').onclick=()=>{draw();save('upakovka-rakurs.png',cv);};
-document.getElementById('cmpBtn').onclick=()=>{const q=new URLSearchParams(location.search),f=location.pathname.split('/').pop()||'index.html';
- location.href='compare.html?new=1&p='+encodeURIComponent(f)+(q.has('pwa')?'&pwa=1':'');};
+document.getElementById('cmpBtn').onclick=async()=>{const q=new URLSearchParams(location.search),f=location.pathname.split('/').pop()||'index.html';
+ await window.__saveAll();location.href='compare.html?new=1&p='+encodeURIComponent(f)+(q.has('pwa')?'&pwa=1':'');};
 // ---- синхронизация с другим вариантом (только в режиме сравнения) ----
 let camSent='',showSync=null;window.__cam=()=>({yaw,pitch,zoom,show,auto});
 const camKey=()=>[yaw,pitch,zoom].map(v=>v.toFixed(3)).join(',');
@@ -649,6 +658,7 @@ if(EMBED){
   else if(d.type==='scale'){if(Math.abs((d.ref||0)-SCALE_REF)>.01){SCALE_REF=d.ref;applyDims(DIMS);}}
   else if(d.type==='show'){if(show!==d.show){showSync=d.show;document.querySelector(`[data-show=${d.show}]`)?.click();showSync=null;}}
   else if(d.type==='tab'){window.__showTab&&window.__showTab(d.id,true);}
+  else if(d.type==='shape'){window.__switchShape&&window.__switchShape(d.shape,true);}
   else if(d.type==='other'){markDiff(d.state);}
   else if(d.type==='snap'){draw();toParent({type:'snapped',img:cv.toDataURL('image/png'),title:document.getElementById('ttl').textContent,dims:document.getElementById('dimTxt').textContent,vol:document.getElementById('volTag').innerText});}
   else if(d.type==='autoOff'){setAuto(false);}
@@ -709,8 +719,11 @@ const readDims=()=>{const d={},n=id=>{const v=String(document.getElementById(id)
 fillDims(DIMS);
 document.getElementById('dApply').onclick=()=>applyDims(readDims());
 document.getElementById('dReset').onclick=()=>applyDims(document.getElementById('dimsCard').classList.contains('cup')?{...CUP_DEF}:{...DEF_DIMS});
-document.querySelectorAll('[data-shape]').forEach(b=>b.onclick=()=>{const sh=b.dataset.shape;if(DIMS.shape===sh)return;let d=null;try{d=JSON.parse(localStorage.getItem('pack.dims.'+sh)||'null');}catch{}
- if(!d||checkDims(norm0(d)))d=sh==='cup'?{...CUP_DEF}:{...DEF_DIMS};applyDims(d);});
+// смена формы; в сравнении вторая половина переключается тоже — стакан со стаканом, лоток с лотком
+function switchShape(sh,remote){if(DIMS.shape===sh)return;let d=null;try{d=JSON.parse(localStorage.getItem('pack.dims.'+sh)||'null');}catch{}
+ if(!d||checkDims(norm0(d)))d=sh==='cup'?{...CUP_DEF}:{...DEF_DIMS};applyDims(d);if(!remote)toParent({type:'shape',shape:sh});}
+window.__switchShape=switchShape;
+document.querySelectorAll('[data-shape]').forEach(b=>b.onclick=()=>switchShape(b.dataset.shape));
 [...Object.values(F),...Object.values(FX),'dRT','dRB'].forEach(id=>document.getElementById(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();applyDims(readDims());}}));
 Object.values(F).forEach(id=>document.getElementById(id).addEventListener('input',()=>{const d=readDims();if(Object.keys(F).every(k=>d[k]>0)){const a=autoR(d);document.getElementById('dRT').placeholder='авто '+String(a.rT).replace('.',',');document.getElementById('dRB').placeholder='авто '+String(a.rB).replace('.',',');}}));
 document.getElementById('dPanel').onchange=()=>applyDims(readDims());
@@ -830,18 +843,32 @@ async function runArt(a,key){
   aSt(`Готово: ${jobs.length} ${jobs.length===1?'картинка':'картинки'} · ${res[0].model} · ${isNaN(cost)?'стоимость смотрите в кабинете OpenAI':'$'+(cost<0.005?'<0.01':cost.toFixed(2))} · ${Math.round((Date.now()-t0)/1000)} с`);}
  catch(e){aSt('Не получилось: '+e.message,true);}
  finally{clearInterval(tick);$a('aGo').disabled=false;toParent({type:'artReady'});}}
-$a('aGo').onclick=async()=>{const a=readArt();if(!a.parts.length){aSt('Отметьте, куда наносить',true);return;}await loadBrand();runArt(a,artKey(JSON.stringify([a.wall,a.top,a.style,a.q])));};
+$a('aGo').onclick=async()=>{const a=readArt();if(!a.parts.length){aSt('Отметьте, куда наносить',true);return;}await loadBrand();const key=artKey(JSON.stringify([a.wall,a.top,a.style,a.q])),c=(a.wall||a.top)?await idb.get(key):null;
+ if(c){AIMG={wall:c.wall?await createImageBitmap(c.wall):null,top:c.top?await createImageBitmap(c.top):null};await idb.set('art:last',{key,store:c});activate(a);aSt('Картинки прежние — обновил надписи и цвета, бесплатно. Чтобы нарисовать заново, измените описание картинки.');return;}
+ runArt(a,key);};
 $a('aText').onclick=async()=>{await loadBrand();activate({...readArt(),});aSt('Надписи обновлены, картинки прежние');};
 $a('aOff').onclick=()=>{ART={...ART,on:false};window.__artName='';AIMG={wall:null,top:null};try{localStorage.removeItem('pack.art');}catch{}sample();setLook({...DEF_LOOK});aSt('');};
 // старт: из ссылки ассистента или прошлое оформление
 (async()=>{const q=new URLSearchParams(location.search).get('art');let a=null;
  if(q){try{const j=JSON.parse(q);a={on:true,q:j.q||'medium',parts:Array.isArray(j.on)&&j.on.length?j.on.map(x=>({wall:'label',film:'lid',cap:'cap'})[x]).filter(Boolean):['label','lid','cap']};for(const k in AF)a[k]=j[k]||'';}catch{}}
  if(a){fillArt(a);await loadBrand();const key=artKey(JSON.stringify([a.wall,a.top,a.style,a.q])),c=await idb.get(key);
-  if(c){AIMG={wall:c.wall?await createImageBitmap(c.wall):null,top:c.top?await createImageBitmap(c.top):null};activate(a);aSt('Оформление восстановлено из сохранённого');}
+  if(c){AIMG={wall:c.wall?await createImageBitmap(c.wall):null,top:c.top?await createImageBitmap(c.top):null};await idb.set('art:last',{key,store:c});activate(a);aSt('Оформление восстановлено из сохранённого');}
   else{if(window.__showTab)window.__showTab('art');runArt(a,key);}return;}
  let s=null;try{s=JSON.parse(localStorage.getItem('pack.art')||'null');}catch{}
  if(s&&s.on){fillArt(s);await loadBrand();const last=await idb.get('art:last');if(last&&last.store){AIMG={wall:last.store.wall?await createImageBitmap(last.store.wall):null,top:last.store.top?await createImageBitmap(last.store.top):null};}activate(s);}
 })();
+// всё, что сейчас на экране, — в память: отсюда берут сравнение и следующий запуск 3D
+async function saveAll(){const put=(k,v)=>{try{localStorage.setItem(k,v);}catch{}};
+ put('pack.dims',JSON.stringify(DIMS));put('pack.dims.'+DIMS.shape,JSON.stringify(DIMS));put('pack.look',JSON.stringify(LOOK));put('pack.lid',lidType);put('pack.fill',JSON.stringify({pct:FILL.pct}));
+ if(ART&&ART.on){put('pack.art',JSON.stringify(ART));const key=artKey(JSON.stringify([ART.wall,ART.top,ART.style,ART.q]));const st=await idb.get(key);if(st)await idb.set('art:last',{key,store:st});}
+ else put('pack.art',JSON.stringify({...(ART||{}),on:false}));}
+window.__saveAll=saveAll;
+// макет на экране в формате блока pack — его получает ассистент при голосовой правке
+window.__packState=()=>{const d=DIMS,cup=d.shape==='cup',o=cup?{shape:'cup',tD:d.tL,bD:d.bL,h:d.h}:{tL:d.tL,tW:d.tW,bL:d.bL,bW:d.bW,h:d.h};
+ if(!cup&&d.rT!=null&&d.rB!=null){o.rT=d.rT;o.rB=d.rB;}for(const k of ['rim','capH','skirt','panel'])if(d[k]!=null)o[k]=d[k];o.lid=lidType;o.look=LOOK;if(FILL.pct)o.fill=FILL.pct;
+ if(ART&&ART.on){const a={};for(const k in AF)if(ART[k])a[k]=ART[k];a.on=(ART.parts||[]).map(x=>({label:'wall',lid:'film',cap:'cap'})[x]).filter(Boolean);if(ART.q&&ART.q!=='medium')a.q=ART.q;o.art=a;}
+ return o;};
+if(!EMBED&&location.search.length>1)setTimeout(()=>saveAll().catch(()=>{}),2500);
 window.__applyDims=applyDims;window.__setLook=setLook;window.__art={get ART(){return ART},AIMG:()=>AIMG,repaintArt};
 window.__ready=true;
 }
@@ -898,6 +925,39 @@ addEventListener('traychange',syncTray);syncTray();
  T.forEach(([k,l,c])=>{const b=document.createElement('button');b.type='button';b.textContent=l;b.dataset.tab=k;b.setAttribute('role','tab');b.setAttribute('aria-controls',c);document.getElementById(c).setAttribute('role','tabpanel');b.onclick=()=>show(k);nav.append(b);});
  window.__showTab=show;let first='dims';try{const v=localStorage.getItem('pack.tab');if(T.some(t=>t[0]===v))first=v;}catch{}
  if(new URLSearchParams(location.search).get('art'))first='art';show(first);})();
+</script>
+<script>
+// голосовая правка прямо из 3D: запись → расшифровка → ассистент получает правку и текущий макет, отвечает и снова открывает 3D
+(()=>{if(document.documentElement.classList.contains('embed')||!new URLSearchParams(location.search).has('pwa'))return;
+ const $=id=>document.getElementById(id),mic=$('vMic'),bar=$('vBar'),st=$('vSt'),txt=$('vTxt');mic.hidden=false;
+ let S={};try{S=JSON.parse(localStorage.getItem('mua.settings')||'{}')||{};}catch{}
+ const MIC=mic.innerHTML;let rec=null,chunks=[],t0=0,tick=null,last=null,cancel=false;
+ const show=(m,err)=>{bar.hidden=false;st.textContent=m;st.style.color=err?'#b42318':'';};
+ async function stt(){if(!last)return;$('vRetry').hidden=true;show('Расшифровываю…');mic.classList.add('busy');
+  const fd=new FormData();fd.append('file',last.blob,last.name);fd.append('model',S.mS||'gpt-4o-mini-transcribe');fd.append('language','ru');
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),90000);
+  try{const r=await fetch('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+S.kO},body:fd,signal:ctl.signal});
+   const j=await r.json().catch(()=>({}));if(!r.ok)throw Error((j.error&&j.error.message)||('ошибка '+r.status));
+   txt.value=(txt.value?txt.value+' ':'')+String(j.text||'').trim();last=null;show('Проверьте текст и отправьте — ассистент поправит этот макет и снова откроет 3D.');}
+  catch(e){show(e.name==='AbortError'||/load failed|failed to fetch|network/i.test(e.message)?'Нет связи с расшифровкой — проверьте интернет. Запись сохранена.':'Расшифровка не удалась: '+e.message,true);$('vRetry').hidden=false;}
+  finally{clearTimeout(tm);mic.classList.remove('busy');}}
+ mic.onclick=async()=>{if(rec&&rec.state==='recording'){rec.stop();return;}
+  if(!S.kO){show('Для голоса нужен ключ OpenAI в настройках ассистента.',true);return;}
+  let ms;try{ms=await navigator.mediaDevices.getUserMedia({audio:true});}catch{show('Нет доступа к микрофону — разрешите его в настройках браузера.',true);return;}
+  const mime=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
+  rec=new MediaRecorder(ms,mime?{mimeType:mime}:{});chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
+  rec.onstop=async()=>{clearInterval(tick);ms.getTracks().forEach(t=>t.stop());mic.classList.remove('rec');mic.innerHTML=MIC;
+   if(cancel){cancel=false;return;}const type=rec.mimeType||mime||'audio/webm';last={blob:new Blob(chunks,{type}),name:'voice.'+(type.includes('mp4')?'m4a':'webm')};await stt();};
+  rec.start();t0=Date.now();mic.classList.add('rec');show('Говорите правку: «сделай высоту 80», «поменяй название на…». Нажмите кнопку ещё раз, чтобы закончить.');
+  tick=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);mic.textContent='■ '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');},500);};
+ $('vRetry').onclick=stt;
+ $('vCancel').onclick=()=>{if(rec&&rec.state==='recording'){cancel=true;rec.stop();}bar.hidden=true;txt.value='';last=null;$('vRetry').hidden=true;};
+ $('vSend').onclick=async()=>{const t=txt.value.trim();if(!t){show('Скажите или напишите правку.',true);return;}
+  await window.__saveAll();
+  const ctx='Текущий макет в 3D — поправь именно его: меняй только то, что я прошу, остальные поля и описания картинок (wall, top, style) повторяй дословно.\n```pack\n'+JSON.stringify(window.__packState())+'\n```';
+  try{localStorage.setItem('mua.fromPack',JSON.stringify({text:t,ctx,ts:Date.now()}));}catch{}
+  location.href='index.html';};
+})();
 </script>
 </body>
 </html>

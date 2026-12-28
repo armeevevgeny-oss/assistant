@@ -77,7 +77,7 @@ addEventListener('message',e=>{if(e.origin!==location.origin)return;const d=e.da
  if(e.source!==frame[n].contentWindow)return;
  if(d.type==='ready'){if(n==='B')send('B',{type:'autoOff'});if(ref)send(n,{type:'scale',ref});if(state[other(n)])send(n,{type:'other',state:state[other(n)]});}
  else if(d.type==='extent'){ext[n]=d.ext;const r=Math.max(ext.A,ext.B);if(Math.abs(r-ref)>.01){ref=r;send('A',{type:'scale',ref});send('B',{type:'scale',ref});}}
- else if(d.type==='cam'||d.type==='show'||d.type==='tab'||d.type==='scroll')send(other(n),d);
+ else if(d.type==='cam'||d.type==='show'||d.type==='tab'||d.type==='scroll'||d.type==='shape')send(other(n),d);
  else if(d.type==='state'){state[n]=d.state;send(other(n),{type:'other',state:d.state});}
  else if(d.type==='artReady'){if(n==='A'&&waitB){const f=waitB;waitB=null;f();}}
  else if(d.type==='snapped'){snaps[n]=d;if(snaps.A&&snaps.B)composePng();}});
