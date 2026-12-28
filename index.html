@@ -373,10 +373,10 @@ const DIM_KEYS=['tL','tW','bL','bW','h','tD','bD','rT','rB'];
 function packUrl(j){if(j&&j.vs&&typeof j.vs==='object'){const b={...j,...j.vs};delete b.vs;const a={...j};delete a.vs;delete b.names;delete a.names;
   if(DIM_KEYS.some(k=>j.vs[k]!=null)&&j.shape===b.shape)for(const k of DIM_KEYS)if(b[k]==null&&a[k]!=null)b[k]=a[k];
   const noDims=o=>!DIM_KEYS.some(k=>o[k]!=null)&&!(+o.ml>0);const qa=packQuery(a,noDims(a)&&noDims(b)),qb=packQuery(b,noDims(a)&&noDims(b));if(qa==null||qb==null)return null;
-  const nm=Array.isArray(j.names)?j.names:[],u=new URLSearchParams({new:'1',a:qa,b:qb});if(nm[0])u.set('ta',String(nm[0]).slice(0,40));if(nm[1])u.set('tb',String(nm[1]).slice(0,40));return 'compare.html?'+u.toString();}
- const q=packQuery(j,false);return q==null?null:'pack.html?'+q;}
+  const nm=Array.isArray(j.names)?j.names:[],u=new URLSearchParams({new:'1',a:qa,b:qb});if(nm[0])u.set('ta',String(nm[0]).slice(0,40));if(nm[1])u.set('tb',String(nm[1]).slice(0,40));return 'compare.html#?'+u.toString();}
+ const q=packQuery(j,false);return q==null?null:'pack.html#?'+q;}
 const packLabel=u=>u.startsWith('compare.html')?'Сравнение двух вариантов в 3D':'Макет в 3D';
-const packOpen=u=>u.startsWith('compare.html')?u+'&pwa=1':u.replace('pack.html?','pack.html?pwa=1&');
+const packOpen=u=>u.startsWith('compare.html')?u+'&pwa=1':u.replace(/^pack\.html#?\??/,'pack.html#?pwa=1&');
 // ассистент сказал open:true — сразу открываем 3D (только для свежего ответа, не для истории)
 function autoOpen(t){const m=String(t||'').match(/```pack\s*\n([\s\S]*?)```/);if(!m)return;let j;try{j=JSON.parse(m[1]);}catch{return;}
  if(!j.open)return;const u=packUrl(j);if(!u)return;setHint('Открываю 3D…');setTimeout(()=>{location.href=packOpen(u);},1200);}
