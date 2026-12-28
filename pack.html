@@ -80,6 +80,7 @@ canvas:active{cursor:grabbing}
   <div class="drop">Отпустите картинку — она ляжет на лоток</div>
   <div id="status">Загружаем 3D…</div>
   <div id="volTag" aria-live="polite"></div>
+  <div id="fitNote" hidden style="position:absolute;right:12px;top:12px;z-index:3;display:flex;gap:8px;align-items:center;padding:6px 6px 6px 12px;border-radius:14px;background:#fff8e6;border:1px solid #e9b949;font-size:14px;color:#3d3420;max-width:calc(100% - 24px)"><span id="fitNoteT"></span><button id="fitNoteGo" type="button" style="min-height:34px;padding:4px 10px;font-size:14px">Подогнать</button></div>
   <button id="vMic" type="button" hidden title="Сказать правку ассистенту: «сделай высоту 80», «поменяй название на…»" aria-label="Правка голосом"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span id="vMicT"></span></button>
  </div>
  <div class="ctrl">
@@ -88,6 +89,7 @@ canvas:active{cursor:grabbing}
   <button data-v="side">Сбоку</button>
   <button data-v="back">Сзади</button>
   <button data-v="top">Сверху</button>
+  <button data-v="bottom">Снизу</button>
   <span class="sep"></span>
   <button id="cmpBtn" title="Два варианта рядом: размеры, дизайн, расчёты">Сравнить два варианта</button>
   <button id="shot">Сохранить ракурс PNG</button>
@@ -188,6 +190,7 @@ button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
    <label>Подпись под названием<input id="aSub" type="text" placeholder="с зеленью"></label>
    <label>Вес или объём<input id="aWeight" type="text" placeholder="180 г"></label>
    <label>Что нарисовать на стенках<textarea id="aWall" rows="2" placeholder="сливочный сыр на хрустящем хлебе с укропом и редисом, крупно"></textarea></label>
+   <label>Что нарисовать на боковых стенках (пусто — детали из темы лицевой стороны)<textarea id="aSide" rows="2" placeholder="листья кинзы и кусочки сыра крупно"></textarea></label>
    <label>Что нарисовать на плёнке и крышке (пусто — без картинки)<textarea id="aTop" rows="2" placeholder="вид сверху на тарелку с …"></textarea></label>
    <label>Надпись на плёнке и крышке<input id="aLid" type="text" placeholder="+30% объёма бесплатно"></label>
    <label>Стиль и цвета<input id="aStyle" type="text" placeholder="светлый, натуральный, зелёный и кремовый"></label>
@@ -196,10 +199,16 @@ button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
   </div>
   <div class="row"><button id="aGo" class="pri">Нарисовать</button><button id="aText">Обновить только надписи</button><button id="aOff">Вернуть пример</button></div>
   <div id="aSt" aria-live="polite" style="font-size:15px"></div>
+  <div id="aFitBox" hidden style="display:grid;gap:8px;margin-top:6px;padding:12px;border:1px solid #e9b949;background:#fff8e6;border-radius:14px;color:#3d3420">
+   <b>Подогнать картинки под размеры</b><span id="aFitT"></span>
+   <small>ИИ перекомпонует те же картинки под новые пропорции, дизайн сохранится. Платно — примерно как новая картинка за каждую сторону.</small>
+   <div class="row"><button id="aFitGo" class="pri">Подогнать сейчас</button></div>
+  </div>
+  <label class="ck" style="margin-top:4px"><input type="checkbox" id="aAuto" checked> Подгонять картинки автоматически, когда я меняю размеры (платно)</label>
   <div id="aFixBox" hidden style="display:grid;gap:8px;margin-top:6px;padding:12px;border:1px solid var(--line);border-radius:14px">
    <b>Доработать картинку</b>
    <small style="color:var(--sub)">ИИ правит уже нарисованную картинку: композиция и стиль сохраняются, меняется только то, что вы скажете. Стоит примерно как одна новая картинка.</small>
-   <div class="ck" id="aFixOn"><label><input type="radio" name="aFixOn" value="wall" checked> на стенках</label><label><input type="radio" name="aFixOn" value="top"> на плёнке и крышке</label></div>
+   <div class="ck" id="aFixOn"><label><input type="radio" name="aFixOn" value="wall" checked> на стенках</label><label><input type="radio" name="aFixOn" value="side"> на боковых</label><label><input type="radio" name="aFixOn" value="top"> на плёнке и крышке</label></div>
    <textarea id="aFix" rows="2" placeholder="Например: кинзу крупнее, фон светлее, убрать дольку лайма"></textarea>
    <div class="row"><button id="aFixGo" class="pri">Доработать</button><button id="aUndo" hidden>Вернуть как было</button></div>
    <small id="aEdits" style="color:var(--sub)"></small>
@@ -409,7 +418,7 @@ function build(d){
  parts=[];
  const label=part('label'),plastic=part('plastic'),inside=part('inside'),lid=part('lid','film');
  wall(label,oBot,0,oTop,H,false,(i,y)=>[U[i],(H-y)/H]);
- cap(plastic,outline(BOT),0,false,()=>[0,0]);
+ cap(part('bottom'),outline(BOT),0,false,(x,z)=>[(x+d.bL/2)/d.bL,1-(z+d.bW/2)/d.bW]);
  const oRo=outline(RIM_OUT),oRi=outline(RIM_IN),oIb=outline(IN_BOT);
  wall(plastic,oTop,H,oRo,H,true,()=>[0,0]);
  wall(plastic,oRo,H,oRo,FL,false,()=>[0,0]);
@@ -566,12 +575,13 @@ function setTex(name,src){let t=tex[name];if(!t){t=tex[name]=gl.createTexture();
  gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
  [[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]].forEach(a=>gl.texParameteri(gl.TEXTURE_2D,a[0],a[1]));dirty=true;}
 const COL={plastic:[.95,.95,.93],inside:[.9,.9,.88],cap:[.86,.92,.96]};
-const MAT={label:[.10,40],lid:[.05,30],plastic:[.22,80],inside:[.08,50],cap:[.9,140]};
+const MAT={label:[.10,40],bottom:[.10,40],lid:[.05,30],plastic:[.22,80],inside:[.08,50],cap:[.9,140]};
 const hex3=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 function style(p){const L0=LOOK;
  if(p.mat==='plastic')return{t:null,c:hex3(L0.tray),g:.22,s:80,a:1};
  if(p.mat==='fill')return{t:null,c:hex3(L0.fill),g:.25,s:60,a:1};
  if(p.mat==='inside')return{t:null,c:hex3(L0.tray).map(x=>x*.94),g:.08,s:50,a:1};
+ if(p.mat==='bottom')return(L0.wall!=='none'&&ART.on&&ART.parts.includes('label')&&tex.bottom)?{t:tex.bottom,c:[1,1,1],g:.10,s:40,a:1}:{t:null,c:hex3(L0.tray),g:.22,s:80,a:1};
  if(p.mat==='label')return L0.wall==='none'?{t:null,c:hex3(L0.tray),g:.22,s:80,a:1}:{t:tex.label,c:[1,1,1],g:.10,s:40,a:1};
  if(p.mat==='lid')return L0.film==='color'?{t:null,c:hex3(L0.filmColor),g:.12,s:40,a:1}:{t:tex.lid,c:[1,1,1],g:.05,s:30,a:1};
  if(p.mat==='cap')return L0.cap==='clear'?{t:null,c:[.86,.92,.96],g:.9,s:140,a:.32}:L0.cap==='color'?{t:null,c:hex3(L0.capColor),g:.35,s:90,a:1}:{t:tex.cap,c:[1,1,1],g:.3,s:90,a:1};
@@ -612,14 +622,15 @@ function draw(){
  dirty=false;
 }
 function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(auto&&!drag){yaw+=dt*.45;dirty=true;}if(Math.abs(exT-ex)>.002){ex+=(exT-ex)*Math.min(1,dt*7);if(Math.abs(exT-ex)<.002)ex=exT;dirty=true;}if(dirty){draw();camTick();}requestAnimationFrame(loop);}
-let ART={on:false,parts:['label','lid','cap'],q:'medium'},AIMG={wall:null,top:null},BRAND={logo:null,color:null};
+let ART={on:false,parts:['label','lid','cap'],q:'medium'},AIMG={wall:null,side:null,top:null},BRAND={logo:null,color:null};
 const custom={label:null,lid:null,cap:null};
-function paint(kind){const big=kind==='label',W=big?WRAP_W:LID_W,Hh=big?WRAP_H:kind==='cap'?Math.round(LID_W*CAP_D/CAP_W):LID_H;
+function paint(kind){if(kind==='bottom'){const W=1024,Hh=Math.max(64,Math.round(1024*DIMS.bW/DIMS.bL));setTex('bottom',ART.on?artBottom(W,Hh):(()=>{const c=document.createElement('canvas');c.width=c.height=4;return c;})());return;}
+ const big=kind==='label',W=big?WRAP_W:LID_W,Hh=big?WRAP_H:kind==='cap'?Math.round(LID_W*CAP_D/CAP_W):LID_H;
  if(custom[kind]){const c=document.createElement('canvas');c.width=W;c.height=Hh;c.getContext('2d').drawImage(custom[kind],0,0,W,Hh);setTex(kind,c);}
  else if(ART.on&&ART.parts.includes(kind))setTex(kind,artDraw(kind,W,Hh));
  else setTex(kind,big?sampleWrap(W,Hh):sampleTop(W,Hh,kind==='cap'));}
-window.__repaintSample=()=>{paint('label');paint('lid');paint('cap');dirty=true;};
-function sample(){custom.label=custom.lid=custom.cap=null;paint('label');paint('lid');paint('cap');}
+window.__repaintSample=()=>{paint('label');paint('lid');paint('cap');paint('bottom');dirty=true;};
+function sample(){custom.label=custom.lid=custom.cap=null;paint('label');paint('lid');paint('cap');paint('bottom');}
 sample();status.textContent='';requestAnimationFrame(loop);
 new ResizeObserver(()=>{dirty=true;}).observe(cv);
 // управление
@@ -631,13 +642,13 @@ cv.addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clien
   if(e.pointerType==='touch'){const t=Date.now();if(t-lastTap<300){setZoom(1);lastTap=0;}else lastTap=t;}}});
 cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(pinch&&pts.size>=2){setZoom(pinch.z*gap()/pinch.d);return;}
- if(!drag)return;yaw+=(e.clientX-drag.x)*.01;pitch=Math.max(-.4,Math.min(1.5,pitch+(e.clientY-drag.y)*.008));drag={x:e.clientX,y:e.clientY};dirty=true;});
+ if(!drag)return;yaw+=(e.clientX-drag.x)*.01;pitch=Math.max(-1.45,Math.min(1.5,pitch+(e.clientY-drag.y)*.008));drag={x:e.clientX,y:e.clientY};dirty=true;});
 const lift=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(pts.size===1){const p=[...pts.values()][0];drag={x:p.x,y:p.y};}else if(!pts.size)drag=null;};
 cv.addEventListener('pointerup',lift);cv.addEventListener('pointercancel',lift);
 cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*.001));},{passive:false});
-cv.addEventListener('keydown',e=>{const k={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]}[e.key];if(k){e.preventDefault();setAuto(false);yaw+=k[0];pitch=Math.max(-.4,Math.min(1.5,pitch+k[1]));dirty=true;}});
+cv.addEventListener('keydown',e=>{const k={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]}[e.key];if(k){e.preventDefault();setAuto(false);yaw+=k[0];pitch=Math.max(-1.45,Math.min(1.5,pitch+k[1]));dirty=true;}});
 autoBtn.onclick=()=>setAuto(!auto);
-const VIEWS={front:[0,.18],side:[-Math.PI/2,.18],back:[Math.PI,.18],top:[0,1.45]};
+const VIEWS={front:[0,.18],side:[-Math.PI/2,.18],back:[Math.PI,.18],top:[0,1.45],bottom:[0,-1.3]};
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{setAuto(false);[yaw,pitch]=VIEWS[b.dataset.v];zoom=1;dirty=true;});
 const press=(sel,v,attr)=>document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===v)));
 function setLid(v){lidType=v;window.__tray.lidType=v;press('[data-lid]',v,'lid');try{localStorage.setItem('pack.lid',v);}catch{}dirty=true;dispatchEvent(new Event('traychange'));}
@@ -718,17 +729,17 @@ const fillDims=d=>{for(const k in F)document.getElementById(F[k]).value=d[k];con
  const cupM=n.shape==='cup';document.getElementById('dimsCard').classList.toggle('cup',cupM);document.getElementById('hL').textContent=cupM?'Диаметр':'Длина';
  document.querySelectorAll('[data-shape]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.shape===n.shape)));};
 function applyDims(d){const err=checkDims(d);document.getElementById('dErr').textContent=err;if(err)return false;
- d=norm0(d);build(d);upload();paint('label');paint('lid');paint('cap');dirty=true;fillDims(d);
+ d=norm0(d);build(d);upload();paint('label');paint('lid');paint('cap');paint('bottom');dirty=true;fillDims(d);setTimeout(()=>window.__fitCheck&&window.__fitCheck(),0);
  try{localStorage.setItem('pack.dims',JSON.stringify(d));localStorage.setItem('pack.dims.'+d.shape,JSON.stringify(d));}catch{}
  status.textContent='Размеры применены';setTimeout(()=>status.textContent='',2500);return true;}
 const readDims=()=>{const d={},n=id=>{const v=String(document.getElementById(id).value).trim().replace(',','.');return v===''?null:parseFloat(v);};for(const k in F)d[k]=n(F[k]);
  d.shape=document.getElementById('dimsCard').classList.contains('cup')?'cup':'tray';if(d.shape==='cup'){d.tW=d.tL;d.bW=d.bL;}
  d.rT=n('dRT');d.rB=n('dRB');if(d.rT==null||d.shape==='cup')delete d.rT;if(d.rB==null||d.shape==='cup')delete d.rB;for(const k in FX){const v=n(FX[k]);d[k]=v==null?DEF_DIMS[k]:v;}d.panel=document.getElementById('dPanel').value;return d;};
 fillDims(DIMS);
-document.getElementById('dApply').onclick=()=>applyDims(readDims());
+document.getElementById('dApply').onclick=()=>{window.__fitArm&&window.__fitArm();applyDims(readDims());};
 document.getElementById('dReset').onclick=()=>applyDims(document.getElementById('dimsCard').classList.contains('cup')?{...CUP_DEF}:{...DEF_DIMS});
 // смена формы; в сравнении вторая половина переключается тоже — стакан со стаканом, лоток с лотком
-function switchShape(sh,remote){if(DIMS.shape===sh)return;let d=null;try{d=JSON.parse(localStorage.getItem('pack.dims.'+sh)||'null');}catch{}
+function switchShape(sh,remote){if(DIMS.shape===sh)return;window.__fitArm&&window.__fitArm();let d=null;try{d=JSON.parse(localStorage.getItem('pack.dims.'+sh)||'null');}catch{}
  if(!d||checkDims(norm0(d)))d=sh==='cup'?{...CUP_DEF}:{...DEF_DIMS};applyDims(d);if(!remote)toParent({type:'shape',shape:sh});}
 window.__switchShape=switchShape;
 document.querySelectorAll('[data-shape]').forEach(b=>b.onclick=()=>switchShape(b.dataset.shape));
@@ -760,10 +771,10 @@ const idb=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=index
  return{async get(k){if(EMBED&&k==='art:last')k+='@'+EMBED;try{const db=await open();return await new Promise(res=>{const t=db.transaction('kv').objectStore('kv').get(k);t.onsuccess=()=>res(t.result);t.onerror=()=>res(undefined);});}catch{return undefined;}},
   async set(k,v){if(EMBED&&k==='art:last')k+='@'+EMBED;try{const db=await open();await new Promise(res=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>res();});}catch{}}};})();
 const $a=id=>document.getElementById(id);
-const AF={brand:'aBrand',product:'aProd',sub:'aSub',weight:'aWeight',wall:'aWall',top:'aTop',lidText:'aLid',style:'aStyle'};
+const AF={brand:'aBrand',product:'aProd',sub:'aSub',weight:'aWeight',wall:'aWall',side:'aSide',top:'aTop',lidText:'aLid',style:'aStyle'};
 const artKey=s=>{let h=5381;for(const ch of s)h=((h<<5)+h+ch.charCodeAt(0))|0;return 'art:'+(h>>>0).toString(36);};
 // картинки хранятся по описанию; каждая доработка — отдельная версия (исходник остаётся для сравнения и «Вернуть как было»)
-const keyOf=a=>artKey(JSON.stringify([a.wall,a.top,a.style,a.q,...(a.edits&&a.edits.length?[a.edits]:[])]));
+const keyOf=a=>artKey(JSON.stringify([a.wall,a.top,a.style,a.q,...(a.edits&&a.edits.length?[a.edits]:[]),...(a.side?['side:'+a.side]:[])]));
 function readArt(){const a={...ART};for(const k in AF)a[k]=$a(AF[k]).value.trim();a.q=$a('aQ').value;a.parts=[['aOnWall','label'],['aOnFilm','lid'],['aOnCap','cap']].filter(x=>$a(x[0]).checked).map(x=>x[1]);return a;}
 function fillArt(a){for(const k in AF)$a(AF[k]).value=a[k]||'';$a('aQ').value=a.q||'medium';const P=a.parts||['label','lid','cap'];$a('aOnWall').checked=P.includes('label');$a('aOnFilm').checked=P.includes('lid');$a('aOnCap').checked=P.includes('cap');}
 const aSt=(t,bad)=>{$a('aSt').innerHTML=bad?'<span style="color:var(--acc)">'+t+'</span>':t;};
@@ -791,21 +802,27 @@ function cover(c,img,x,y,w,h,fade){const o=document.createElement('canvas');o.wi
  const k=Math.max(w/img.width,h/img.height),iw=img.width*k,ih=img.height*k;g.drawImage(img,(w-iw)/2,(h-ih)/2,iw,ih);
  if(fade){g.globalCompositeOperation='destination-in';const gr=g.createLinearGradient(0,0,w,0);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(fade,'#000');gr.addColorStop(1-fade,'#000');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);}
  c.drawImage(o,x,y);}
-function brandMark(c,cx,cy,h,maxW,col){if(BRAND.logo){const k=Math.min(h/BRAND.logo.height,maxW/BRAND.logo.width);const w=BRAND.logo.width*k,hh=BRAND.logo.height*k;c.drawImage(BRAND.logo,cx-w/2,cy-hh/2,w,hh);return;}
- const t=(ART.brand||'').toUpperCase();if(!t)return;c.fillStyle=col;c.textAlign='center';c.textBaseline='middle';fitFont(c,t,maxW,h*.55,'700','Arial,Helvetica,sans-serif');c.fillText(t,cx,cy);}
+// бренд целиком в пределах своей поверхности; plate — светлая подложка, если под надписью картинка
+function brandMark(c,cx,cy,h,maxW,col,plate){if(BRAND.logo){const k=Math.min(h/BRAND.logo.height,maxW/BRAND.logo.width);const w=BRAND.logo.width*k,hh=BRAND.logo.height*k;
+  if(plate){c.fillStyle=plate;c.beginPath();c.roundRect(cx-w/2-h*.18,cy-hh/2-h*.12,w+h*.36,hh+h*.24,h*.18);c.fill();}c.drawImage(BRAND.logo,cx-w/2,cy-hh/2,w,hh);return;}
+ const t=(ART.brand||'').toUpperCase();if(!t)return;c.textAlign='center';c.textBaseline='middle';const fs=fitFont(c,t,maxW,h*.55,'700','Arial,Helvetica,sans-serif');
+ if(plate){const tw=c.measureText(t).width;c.fillStyle=plate;c.beginPath();c.roundRect(cx-tw/2-fs*.5,cy-fs*.78,tw+fs,fs*1.56,fs*.4);c.fill();}
+ c.fillStyle=col;c.fillText(t,cx,cy);}
+const plateOf=P=>{const h=P.bg.replace('#','');return 'rgba('+[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)).join(',')+',.9)';};
 function artWrap(W,Hh){const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const c=cv.getContext('2d'),P=palette(),X=u=>u*W,Y=mm=>mm/66*Hh;
  const top=Y(2.5),bot=Y(63.5),band=Y(47);
  c.fillStyle='#fff';c.fillRect(0,0,W,Hh);c.fillStyle=P.bg;c.fillRect(0,top,W,bot-top);c.fillStyle=P.acc;c.fillRect(0,band,W,bot-band);
  const fr=PANEL.front,fx=X(fr[0]),fw=X(fr[1])-fx,sw=X(PANEL.left[1])-X(PANEL.left[0]),f=Math.min(1,fw/Hh/1.25);
- if(AIMG.wall){const ext=fw*.22;cover(c,AIMG.wall,fx-ext,top,fw+ext*2,band-top,.16);}
+ const PL=plateOf(P);if(AIMG.wall)cover(c,AIMG.wall,fx,top,fw,band-top,.025);
+ if(AIMG.side)for(const sd of [PANEL.left,PANEL.right]){const sx=X(sd[0]);cover(c,AIMG.side,sx,top,X(sd[1])-sx,band-top,.025);}
  c.textAlign='left';c.textBaseline='alphabetic';
  // фронт
- brandMark(c,fx+fw*.24,Y(10.5),Y(13)*f,fw*.44,P.ink);
+ brandMark(c,fx+fw*.24,Y(10.5),Y(13)*f,fw*.44,P.ink,AIMG.wall?PL:null);
  if(ART.product){c.fillStyle=P.onAcc;fitFont(c,ART.product,fw*.9,Y(7)*f*1.2,'700','Georgia,"DejaVu Serif",serif');c.textAlign='center';c.fillText(ART.product,fx+fw/2,Y(54.5));}
  if(ART.sub){c.fillStyle=P.onAcc;fitFont(c,ART.sub,fw*.62,Y(3.6)*f*1.2,'400','Arial,Helvetica,sans-serif');c.textAlign='left';c.fillText(ART.sub,fx+fw*.05,Y(60.8));}
  if(ART.weight){c.fillStyle=P.onAcc;c.textAlign='right';fitFont(c,ART.weight,fw*.3,Y(4.6)*f*1.2,'700','Arial,Helvetica,sans-serif');c.fillText(ART.weight,fx+fw*.95,Y(61));}
  // бока
- for(const s of [PANEL.left,PANEL.right]){const x=(X(s[0])+X(s[1]))/2,w=X(s[1])-X(s[0]);brandMark(c,x,Y(17),Y(14),w*.85,P.ink);
+ for(const s of [PANEL.left,PANEL.right]){const x=(X(s[0])+X(s[1]))/2,w=X(s[1])-X(s[0]);brandMark(c,x,Y(17),Y(14),w*.85,P.ink,AIMG.side?PL:null);
   if(ART.product){c.fillStyle=P.onAcc;c.textAlign='center';fitFont(c,ART.product,w*.9,Y(5.5),'700','Georgia,"DejaVu Serif",serif');c.fillText(ART.product,x,Y(56.5));}}
  // зад: состав и штрихкод
  const bx=X(PANEL.back2[0])+Y(3);c.fillStyle=P.ink;c.textAlign='left';c.font=`700 ${Y(3.4)}px Arial,Helvetica,sans-serif`;c.fillText('Состав',bx,Y(10));
@@ -815,20 +832,47 @@ function artWrap(W,Hh){const cv=document.createElement('canvas');cv.width=W;cv.h
  return cv;}
 function artTop(W,Hh,isCap){const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const c=cv.getContext('2d'),P=palette(),mm=W/(isCap?CAP_W:DIMS.tL),cupS=DIMS.shape==='cup';
  c.fillStyle=P.bg;c.fillRect(0,0,W,Hh);
- if(AIMG.top){cover(c,AIMG.top,0,0,W,Hh,0);c.fillStyle='rgba(0,0,0,.18)';c.fillRect(0,0,W,Hh);}
- const ix=mm*7,rad=Math.max(mm*2,(RIM_OUT.r-4)*mm);c.strokeStyle=P.acc;c.lineWidth=mm*2.2;c.beginPath();c.roundRect(ix,ix,W-ix*2,Hh-ix*2,rad);c.stroke();
- const ink=AIMG.top?'#ffffff':P.ink,inner=cupS?Math.min(W,Hh)*.62:W*.7;
- brandMark(c,W/2,Hh*.3,Hh*.2,inner*.8,ink);
- if(ART.product){c.fillStyle=ink;c.textAlign='center';c.textBaseline='alphabetic';fitFont(c,ART.product,inner,Hh*.12,'700','Georgia,"DejaVu Serif",serif');if(AIMG.top){c.shadowColor='rgba(0,0,0,.5)';c.shadowBlur=mm*2;}c.fillText(ART.product,W/2,Hh*.56);c.shadowBlur=0;}
+ // панель внутри бортика: у плёнки — по внутреннему краю бортика, у пластиковой крышки — её верхняя панель; юбка и бортик — фоном
+ const ins=(isCap?DIMS.rim+2.5:DIMS.rim)*mm,pr=cupS?Math.min(W,Hh)/2-ins:Math.max(mm*2,(RIM_OUT.r-DIMS.rim)*mm);
+ if(AIMG.top){c.save();c.beginPath();if(cupS)c.arc(W/2,Hh/2,pr,0,Math.PI*2);else c.roundRect(ins,ins,W-ins*2,Hh-ins*2,pr);c.clip();
+  if(cupS)cover(c,AIMG.top,W/2-pr,Hh/2-pr,pr*2,pr*2,0);else cover(c,AIMG.top,ins,ins,W-ins*2,Hh-ins*2,0);c.restore();}
+ c.strokeStyle=P.acc;c.lineWidth=mm*1.6;c.beginPath();if(cupS)c.arc(W/2,Hh/2,pr,0,Math.PI*2);else c.roundRect(ins,ins,W-ins*2,Hh-ins*2,pr);c.stroke();
+ const ink=P.ink,inner=cupS?pr*2*.72:(W-ins*2)*.72,PL=AIMG.top?plateOf(P):null;
+ brandMark(c,W/2,Hh*.3,Hh*.2,inner*.8,ink,PL);
+ if(ART.product){c.textAlign='center';c.textBaseline='alphabetic';const fs=fitFont(c,ART.product,inner,Hh*.12,'700','Georgia,"DejaVu Serif",serif');
+  if(PL){const tw=c.measureText(ART.product).width;c.fillStyle=PL;c.beginPath();c.roundRect(W/2-tw/2-fs*.5,Hh*.56-fs*1.02,tw+fs,fs*1.4,fs*.35);c.fill();}
+  c.fillStyle=ink;c.fillText(ART.product,W/2,Hh*.56);}
  if(ART.lidText){const t=ART.lidText;c.font=`700 ${Hh*.075}px Arial,Helvetica,sans-serif`;const s=fitFont(c,t,inner*.9,Hh*.075,'700','Arial,Helvetica,sans-serif'),tw=c.measureText(t).width,ph=s*1.7,pw=tw+s*1.6;
   c.fillStyle=P.acc;c.beginPath();c.roundRect(W/2-pw/2,Hh*.68,pw,ph,ph/2);c.fill();c.fillStyle=P.onAcc;c.textBaseline='middle';c.fillText(t,W/2,Hh*.68+ph/2);}
  return cv;}
+// этикетка на дне: бренд, название, вес, состав и штрихкод — всё читается целиком
+function artBottom(W,Hh){const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const c=cv.getContext('2d'),P=palette(),u=Math.min(W,Hh),cup=DIMS.shape==='cup';
+ c.fillStyle='#fff';c.fillRect(0,0,W,Hh);const ins=u*.1;c.fillStyle=P.bg;c.beginPath();if(cup)c.arc(W/2,Hh/2,u/2-ins,0,Math.PI*2);else c.roundRect(ins,ins,W-ins*2,Hh-ins*2,u*.08);c.fill();
+ c.strokeStyle=P.acc;c.lineWidth=u*.012;c.stroke();const inner=(cup?u*.62:W-ins*3);
+ brandMark(c,W/2,Hh*.3,u*.16,inner*.8,P.ink);
+ c.textAlign='center';c.textBaseline='alphabetic';c.fillStyle=P.ink;
+ if(ART.product){fitFont(c,ART.product,inner*.9,u*.075,'700','Georgia,"DejaVu Serif",serif');c.fillText(ART.product,W/2,Hh*.45);}
+ if(ART.weight){fitFont(c,ART.weight,inner*.5,u*.055,'700','Arial,Helvetica,sans-serif');c.fillText(ART.weight,W/2,Hh*.54);}
+ c.font=`700 ${u*.04}px Arial,Helvetica,sans-serif`;c.fillText('Состав',W/2,Hh*.62);c.globalAlpha=.35;for(let i=0;i<3;i++){const w=inner*(i===2?.4:.62);c.fillRect(W/2-w/2,Hh*.645+i*u*.035,w,u*.012);}c.globalAlpha=1;
+ const bw=u*.32,bh=u*.1,bx=W/2-bw/2,by=Hh*.76;c.fillStyle='#fff';c.fillRect(bx-u*.02,by-u*.015,bw+u*.04,bh+u*.05);c.fillStyle='#111';
+ for(let x=0,i=0;x<bw;i++){const w=u*(i%3?.004:.008);if(i%2===0)c.fillRect(bx+x,by,w,bh);x+=w+u*.004;}
+ c.fillStyle=P.ink;c.font=`${u*.03}px Arial,Helvetica,sans-serif`;c.fillText('Демонстрационный макет',W/2,Hh*(cup?.93:.95));
+ return cv;}
 function artDraw(kind,W,Hh){return kind==='label'?artWrap(W,Hh):artTop(W,Hh,kind==='cap');}
-function repaintArt(){paint('label');paint('lid');paint('cap');}
-async function genImage(prompt,q){let S={};try{S=JSON.parse(localStorage.getItem('mua.settings')||'{}');}catch{}
+function repaintArt(){paint('label');paint('lid');paint('cap');paint('bottom');}
+// пропорции поверхностей (мм) при текущих размерах: лицевая стенка, боковая, панель крышки
+function surf(){const d=DIMS,cup=d.shape==='cup',band=44.5/66*H,pw=k=>(PANEL[k][1]-PANEL[k][0])*PER,lw=d.tL-2*d.rim,ld=cup?lw:d.tW-2*d.rim;
+ return{wall:[pw('front'),band],side:[pw('left'),band],top:[lw,ld],round:cup};}
+const clampA=a=>Math.max(1/3,Math.min(3,a));
+function sizeFor(wh){const A=clampA(wh[0]/wh[1]),px=1536*1024;let w=Math.sqrt(px*A),h=w/A;const r16=v=>Math.max(16,Math.round(v/16)*16);w=r16(w);h=r16(h);
+ if(w*h<655360){const k=Math.sqrt(655360/(w*h));w=r16(w*k+8);h=r16(h*k+8);}return w+'x'+h;}
+const ratioTxt=sz=>{const[w,h]=sz.split('x').map(Number),a=w/h;return a>=1?String(+a.toFixed(1)).replace('.',',')+' : 1':'1 : '+String(+(1/a).toFixed(1)).replace('.',',');};
+const fitOK=(img,wh)=>Math.abs(Math.log((img.width/img.height)/clampA(wh[0]/wh[1])))<Math.log(1.15);
+async function loadImgs(c){c=c||{};const b=x=>x?createImageBitmap(x):null;return{wall:await b(c.wall),side:await b(c.side),top:await b(c.top)};}
+async function genImage(prompt,q,size){let S={};try{S=JSON.parse(localStorage.getItem('mua.settings')||'{}');}catch{}
  if(!S.kO)throw Error('нет ключа OpenAI. Откройте «Упаковка 3D» из ассистента, где ключ вписан в настройках');
  const model=S.mI||'gpt-image-2.5-flare',ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),240000);
- try{const r=await fetch('https://api.openai.com/v1/images/generations',{method:'POST',signal:ctl.signal,headers:{Authorization:'Bearer '+S.kO,'content-type':'application/json'},body:JSON.stringify({model,prompt,size:'1536x1024',quality:q,n:1})});
+ try{const r=await fetch('https://api.openai.com/v1/images/generations',{method:'POST',signal:ctl.signal,headers:{Authorization:'Bearer '+S.kO,'content-type':'application/json'},body:JSON.stringify({model,prompt,size:size||'1536x1024',quality:q,n:1})});
   const t=await r.text();let j={};try{j=JSON.parse(t);}catch{}
   if(!r.ok)throw Error(((j.error&&j.error.message)||t.slice(0,160)||('ошибка '+r.status))+' ('+r.status+')');
   const b64=j.data&&j.data[0]&&j.data[0].b64_json;if(!b64)throw Error('OpenAI не вернул картинку');
@@ -839,11 +883,12 @@ async function genImage(prompt,q){let S={};try{S=JSON.parse(localStorage.getItem
  catch(e){if(e.name==='AbortError')throw Error('OpenAI не ответил за 4 минуты');if(e instanceof TypeError)throw Error('нет связи с OpenAI');throw e;}
  finally{clearTimeout(tm);}}
 async function toJpeg(blob){const b=await createImageBitmap(blob),c=document.createElement('canvas');c.width=b.width;c.height=b.height;c.getContext('2d').drawImage(b,0,0);return c.toDataURL('image/jpeg',.92);}
-async function editImage(blob,instr,q){let S={};try{S=JSON.parse(localStorage.getItem('mua.settings')||'{}');}catch{}
+async function editImage(blob,instr,q,size,full){let S={};try{S=JSON.parse(localStorage.getItem('mua.settings')||'{}');}catch{}
  if(!S.kO)throw Error('нет ключа OpenAI. Откройте «Упаковка 3D» из ассистента, где ключ вписан в настройках');
  const model=S.mI||'gpt-image-2.5-flare',ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),240000);
- const prompt=`Измени это изображение: ${instr}. Всё остальное оставь как есть: композицию, ракурс, стиль, свет, цвета и остальные объекты. Никакого текста, букв, цифр и логотипов.`;
- try{const r=await fetch('https://api.openai.com/v1/images/edits',{method:'POST',signal:ctl.signal,headers:{Authorization:'Bearer '+S.kO,'content-type':'application/json'},body:JSON.stringify({model,prompt,images:[{image_url:await toJpeg(blob)}],size:'1536x1024',quality:q||'medium',n:1})});
+ const prompt=full?instr:`Измени это изображение: ${instr}. Всё остальное оставь как есть: композицию, ракурс, стиль, свет, цвета и остальные объекты. Никакого текста, букв, цифр и логотипов.`;
+ if(!size){const bm=await createImageBitmap(blob);size=sizeFor([bm.width,bm.height]);}
+ try{const r=await fetch('https://api.openai.com/v1/images/edits',{method:'POST',signal:ctl.signal,headers:{Authorization:'Bearer '+S.kO,'content-type':'application/json'},body:JSON.stringify({model,prompt,images:[{image_url:await toJpeg(blob)}],size,quality:q||'medium',n:1})});
   const t=await r.text();let j={};try{j=JSON.parse(t);}catch{}
   if(!r.ok)throw Error(((j.error&&j.error.message)||t.slice(0,160)||('ошибка '+r.status))+' ('+r.status+')');
   const b64=j.data&&j.data[0]&&j.data[0].b64_json;if(!b64)throw Error('OpenAI не вернул картинку');
@@ -856,61 +901,113 @@ async function editImage(blob,instr,q){let S={};try{S=JSON.parse(localStorage.ge
 // доработка текущей картинки; результат — новая версия, исходник остаётся в памяти
 async function runFix(kind,instr){instr=String(instr||'').trim().slice(0,500);if(!instr){aSt('Напишите, что изменить',true);return false;}
  if(!ART||!ART.on){aSt('Сначала нарисуйте оформление',true);return false;}
- const base=keyOf(ART),c=await idb.get(base);if(!c||!c[kind]){aSt(kind==='top'?'На плёнке и крышке нет картинки — нечего дорабатывать':'На стенках нет картинки — нечего дорабатывать',true);return false;}
- const edits=[...(ART.edits||[]),(kind==='top'?'крышка: ':'стенки: ')+instr].slice(-12),nk=keyOf({...ART,edits}),done=await idb.get(nk);
+ const base=keyOf(ART),c=await idb.get(base);if(!c||!c[kind]){aSt(kind==='top'?'На плёнке и крышке нет картинки — нечего дорабатывать':kind==='side'?'На боковых стенках нет картинки — нечего дорабатывать':'На стенках нет картинки — нечего дорабатывать',true);return false;}
+ const edits=[...(ART.edits||[]),(kind==='top'?'крышка: ':kind==='side'?'бока: ':'стенки: ')+instr].slice(-12),nk=keyOf({...ART,edits}),done=await idb.get(nk);
  const t0=Date.now(),btn=$a('aFixGo');btn.disabled=true;const tick=setInterval(()=>aSt(`Дорабатываю картинку… ${Math.round((Date.now()-t0)/1000)} с`),1000);
  try{let store=done,cost=0,model='';if(!store){const r=await editImage(c[kind],instr,ART.q);store={...c,[kind]:r.blob};cost=r.cost;model=r.model;await idb.set(nk,store);}
-  AIMG={wall:store.wall?await createImageBitmap(store.wall):null,top:store.top?await createImageBitmap(store.top):null};await idb.set('art:last',{key:nk,store});
+  AIMG=await loadImgs(store);await idb.set('art:last',{key:nk,store});
   activate({...ART,edits});$a('aFix').value='';
   aSt(done?'Эта доработка уже была — взял готовую картинку, бесплатно':`Готово: картинка доработана · ${model} · ${cost==null?'стоимость смотрите в кабинете OpenAI':'$'+(cost<0.005?'<0.01':cost.toFixed(2))} · ${Math.round((Date.now()-t0)/1000)} с`);return true;}
  catch(e){aSt('Не получилось доработать: '+e.message,true);return false;}
  finally{clearInterval(tick);btn.disabled=false;fixUI();}}
 async function undoFix(){if(!ART||!(ART.edits||[]).length)return;const edits=ART.edits.slice(0,-1),k=keyOf({...ART,edits}),c=await idb.get(k);
  if(!c){aSt('Прежняя версия не сохранилась на этом устройстве',true);return;}
- AIMG={wall:c.wall?await createImageBitmap(c.wall):null,top:c.top?await createImageBitmap(c.top):null};await idb.set('art:last',{key:k,store:c});activate({...ART,edits});aSt('Вернул картинку до последней доработки');}
+ AIMG=await loadImgs(c);await idb.set('art:last',{key:k,store:c});activate({...ART,edits});aSt('Вернул картинку до последней доработки');}
 function fixUI(){const on=!!(ART&&ART.on&&(AIMG.wall||AIMG.top)),box=$a('aFixBox');if(!box)return;box.hidden=!on;if(!on)return;
- const r=[...document.querySelectorAll('input[name=aFixOn]')];r[0].parentNode.hidden=!AIMG.wall;r[1].parentNode.hidden=!AIMG.top;if(!AIMG.wall)r[1].checked=true;if(!AIMG.top)r[0].checked=true;
+ const r=[...document.querySelectorAll('input[name=aFixOn]')],has=[AIMG.wall,AIMG.side,AIMG.top];r.forEach((x,i)=>{x.parentNode.hidden=!has[i];});if(!has[r.findIndex(x=>x.checked)]){const f=has.findIndex(Boolean);if(f>=0)r[f].checked=true;}
  const E=ART.edits||[];$a('aUndo').hidden=!E.length;$a('aEdits').textContent=E.length?'Доработки: '+E.join(' → '):'';}
-const wallPrompt=a=>`Иллюстрация для этикетки пищевой упаковки: ${a.wall}. ${a.style?'Стиль и цвета: '+a.style+'. ':''}Горизонтальная композиция, главный объект по центру и занимает около 70% кадра, аппетитно, высокая детализация. Фон спокойный, однотонный, светлый, плавно уходит к краям. Никакого текста, букв, цифр, логотипов, упаковки, рамок и водяных знаков.`;
-const topPrompt=a=>`Вид строго сверху для печати на крышке пищевой упаковки: ${a.top}. ${a.style?'Стиль и цвета: '+a.style+'. ':''}Главный объект по центру, края кадра спокойные. Никакого текста, букв, цифр, логотипов, упаковки и рамок.`;
+// название бренда и продукта ИИ не получает: надписи ставит приложение, чтобы они читались целиком на каждой стороне
+const esc=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const scrub=(t,a)=>{let s=String(t||'');for(const w of [a.brand,a.product,a.sub].filter(x=>x&&x.trim().length>2))s=s.replace(new RegExp(esc(w.trim()),'gi'),'');
+ return s.replace(/(надпис\S*|логотип\S*|бренд\S*|текст\S*)\s*(«[^»]*»|"[^"]*")?/gi,'').replace(/\s{2,}/g,' ').replace(/\s+([,.])/g,'$1').trim();};
+const NOTXT='Никакого текста, букв, цифр, логотипов, названий и надписей — бренд и название приложение напечатает само поверх. Никакой упаковки, тары, рамок и водяных знаков.';
+const STY=a=>a.style?'Стиль и цвета: '+a.style+'. ':'';
+const wallPrompt=(a,sz)=>`Иллюстрация для лицевой стенки пищевой упаковки, кадр ${sz} (ширина к высоте ${ratioTxt(sz)}): ${scrub(a.wall,a)}. ${STY(a)}Это самостоятельная композиция ровно под этот кадр: главный объект целиком в кадре и по центру, ничего важного не срезано краями — края кадра совпадают с рёбрами упаковки. Слева вверху оставь спокойный участок фона (около четверти ширины и трети высоты) — туда приложение поставит логотип. Аппетитно, высокая детализация. ${NOTXT}`;
+const sidePrompt=(a,sz)=>`Иллюстрация для боковой стенки той же упаковки, кадр ${sz} (ширина к высоте ${ratioTxt(sz)}). Новая самостоятельная композиция в той же технике, стиле, свете и палитре, что на приложенном образце (это лицевая стенка), — не копия и не продолжение образца: ${a.side?scrub(a.side,a):'крупные детали и ингредиенты из темы лицевой стенки ('+scrub(a.wall,a)+'), проще и спокойнее, чем на лицевой'}. Вверху по центру — спокойный фон под логотип. Всё важное целиком в кадре. ${NOTXT}`;
+const topPrompt=(a,sz,round,ref)=>`Вид строго сверху для печати на ${round?'круглой ':''}крышке той же упаковки, кадр ${sz} (ширина к высоте ${ratioTxt(sz)})${round?'; всё важное — внутри вписанного круга, углы кадра будут срезаны':''}: ${scrub(a.top,a)}. ${ref?'В той же технике, стиле, свете и палитре, что на приложенном образце (это лицевая стенка), но самостоятельная композиция для крышки. ':STY(a)}Главный объект целиком в кадре и по центру, края спокойные — по краю идёт бортик. В центре верхней трети оставь спокойный участок под логотип и название. ${NOTXT}`;
+const refitPrompt=(sz,round)=>`Перекомпонуй это изображение под новый формат кадра ${sz} (ширина к высоте ${ratioTxt(sz)})${round?', всё важное — внутри вписанного круга':''}: те же объекты, стиль, свет, цвета и техника; главный объект целиком в кадре и по центру; если кадр стал шире или выше — дорисуй фон по краям, ничего не растягивай и не сплющивай. ${NOTXT}`;
 function applyArtLook(){const ch={};if(ART.parts.includes('label'))ch.wall='print';if(ART.parts.includes('lid'))ch.film='print';if(ART.parts.includes('cap'))ch.cap='print';setLook(ch);}
-function activate(a){toParent({type:'artReady'});ART={...a,on:true};setTimeout(fixUI,0);window.__artName=a.product||'';custom.label=custom.lid=custom.cap=null;try{localStorage.setItem('pack.art',JSON.stringify(ART));}catch{}applyArtLook();repaintArt();}
+function activate(a){toParent({type:'artReady'});ART={...a,on:true};setTimeout(()=>{fixUI();fitCheck();},0);window.__artName=a.product||'';custom.label=custom.lid=custom.cap=null;try{localStorage.setItem('pack.art',JSON.stringify(ART));}catch{}applyArtLook();repaintArt();}
+// рисуем по поверхностям: сначала лицевая стенка, по ней как по образцу — боковые и крышка (один стиль, свои композиции)
+const money=c=>c==null||isNaN(c)?'стоимость смотрите в кабинете OpenAI':'$'+(c<0.005?'<0.01':c.toFixed(2));
 async function runArt(a,key){
- if(!a.wall&&!a.top){activate(a);aSt('Картинки не заказаны — нанесены только надписи и бренд.');return;}
- const jobs=[];if(a.wall&&a.parts.includes('label'))jobs.push(['wall',wallPrompt(a)]);if(a.top&&(a.parts.includes('lid')||a.parts.includes('cap')))jobs.push(['top',topPrompt(a)]);
- $a('aGo').disabled=true;const t0=Date.now(),tick=setInterval(()=>aSt(`Рисую ${jobs.length===2?'две картинки':'картинку'}… ${Math.round((Date.now()-t0)/1000)} с`),1000);
- try{const res=await Promise.all(jobs.map(j=>genImage(j[1],a.q)));AIMG={wall:null,top:null};const store={};
-  for(let i=0;i<jobs.length;i++){AIMG[jobs[i][0]]=await createImageBitmap(res[i].blob);store[jobs[i][0]]=res[i].blob;}
-  await idb.set(key,store);await idb.set('art:last',{key,store});activate({...a,edits:[]});
-  const cost=res.reduce((s,r)=>r.cost==null?NaN:s+r.cost,0);
-  aSt(`Готово: ${jobs.length} ${jobs.length===1?'картинка':'картинки'} · ${res[0].model} · ${isNaN(cost)?'стоимость смотрите в кабинете OpenAI':'$'+(cost<0.005?'<0.01':cost.toFixed(2))} · ${Math.round((Date.now()-t0)/1000)} с`);}
+ const want={wall:!!(a.wall&&a.parts.includes('label')),top:!!(a.top&&(a.parts.includes('lid')||a.parts.includes('cap')))};
+ if(!want.wall&&!want.top){AIMG={wall:null,side:null,top:null};activate({...a,edits:[]});aSt('Картинки не заказаны — нанесены только надписи и бренд.');return;}
+ const S0=surf(),sz={wall:sizeFor(S0.wall),side:sizeFor(S0.side),top:sizeFor(S0.top)},n=(want.wall?2:0)+(want.top?1:0);
+ const what=[want.wall&&'лицевая и боковые стенки',want.top&&'крышка'].filter(Boolean).join(', ');
+ $a('aGo').disabled=true;const t0=Date.now();let step='';const tick=setInterval(()=>aSt(`Рисую ${n} ${n===1?'картинку':'картинки'} (${what})${step} … ${Math.round((Date.now()-t0)/1000)} с`),1000);
+ try{const store={},res=[],fail=[];
+  if(want.wall){step=': лицевая стенка';const r=await genImage(wallPrompt(a,sz.wall),a.q,sz.wall);store.wall=r.blob;res.push(r);}
+  step=want.wall?': боковые стенки и крышка по образцу лицевой':'';
+  const jobs=[];
+  if(want.wall)jobs.push(editImage(store.wall,sidePrompt(a,sz.side),a.q,sz.side,true).then(r=>{store.side=r.blob;res.push(r);},e=>fail.push('боковые стенки: '+e.message)));
+  if(want.top)jobs.push((store.wall?editImage(store.wall,topPrompt(a,sz.top,S0.round,true),a.q,sz.top,true):genImage(topPrompt(a,sz.top,S0.round,false),a.q,sz.top)).then(r=>{store.top=r.blob;res.push(r);},e=>fail.push('крышка: '+e.message)));
+  await Promise.all(jobs);
+  AIMG=await loadImgs(store);await idb.set(key,store);await idb.set('art:last',{key,store});activate({...a,edits:[]});
+  const cost=res.reduce((t,r)=>r.cost==null?NaN:t+r.cost,0);
+  aSt(`Готово: ${res.length} ${res.length===1?'картинка':'картинки'}, каждая под свою сторону · ${res[0].model} · ${money(cost)} · ${Math.round((Date.now()-t0)/1000)} с`+(fail.length?' · не получилось — '+fail.join('; '):''),!!fail.length);}
  catch(e){aSt('Не получилось: '+e.message,true);}
  finally{clearInterval(tick);$a('aGo').disabled=false;toParent({type:'artReady'});}}
+// подгонка под новые размеры: какие картинки не подходят под нынешние пропорции поверхностей
+function misfit(){if(!ART||!ART.on)return[];const S0=surf(),o=[];
+ if(ART.parts.includes('label')&&AIMG.wall){if(!fitOK(AIMG.wall,S0.wall))o.push('wall');if(!AIMG.side||!fitOK(AIMG.side,S0.side))o.push('side');}
+ if((ART.parts.includes('lid')||ART.parts.includes('cap'))&&AIMG.top&&!fitOK(AIMG.top,S0.top))o.push('top');return o;}
+const FITN={wall:'лицевая стенка',side:'боковые стенки',top:'крышка'};
+let fitBusy=false,fitArm=false;
+async function refit(){const kinds=misfit();if(!kinds.length||fitBusy)return;fitBusy=true;
+ const S0=surf(),sz={wall:sizeFor(S0.wall),side:sizeFor(S0.side),top:sizeFor(S0.top)};
+ const edits=[...(ART.edits||[]),'формат: '+kinds.map(k=>FITN[k]+' '+ratioTxt(sz[k])).join(', ')].slice(-12),nk=keyOf({...ART,edits});let done=await idb.get(nk);
+ const t0=Date.now(),tick=setInterval(()=>{aSt(`Подгоняю картинки под новые размеры (${kinds.map(k=>FITN[k]).join(', ')}) … ${Math.round((Date.now()-t0)/1000)} с`);fitNote(`Подгоняю картинки под размеры… ${Math.round((Date.now()-t0)/1000)} с`);},1000);
+ try{let store=done,cost=0,model='';
+  // вторая половина сравнения с тем же дизайном ждёт первую и берёт готовое, чтобы не платить дважды
+  if(!store){const busy=await idb.get(nk+'#busy');if(busy&&Date.now()-busy<300000){for(let i=0;i<100&&!store;i++){await new Promise(r=>setTimeout(r,3000));store=await idb.get(nk);if(!await idb.get(nk+'#busy'))break;}store=store||await idb.get(nk);done=store;}}
+  if(!store){await idb.set(nk+'#busy',Date.now());try{const c=(await idb.get(keyOf(ART)))||(await idb.get('art:last')||{}).store||{};store={...c};const res=[];
+   if(kinds.includes('wall')&&c.wall){const r=await editImage(c.wall,refitPrompt(sz.wall,false),ART.q,sz.wall,true);store.wall=r.blob;res.push(r);}
+   const jobs=[];
+   if(kinds.includes('side'))jobs.push((c.side?editImage(c.side,refitPrompt(sz.side,false),ART.q,sz.side,true):editImage(store.wall,sidePrompt(ART,sz.side),ART.q,sz.side,true)).then(r=>{store.side=r.blob;res.push(r);}));
+   if(kinds.includes('top')&&c.top)jobs.push(editImage(c.top,refitPrompt(sz.top,S0.round),ART.q,sz.top,true).then(r=>{store.top=r.blob;res.push(r);}));
+   await Promise.all(jobs);await idb.set(nk,store);cost=res.reduce((t,r)=>r.cost==null?NaN:t+r.cost,0);model=res[0]&&res[0].model;}finally{await idb.set(nk+'#busy',0);}}
+  AIMG=await loadImgs(store);await idb.set('art:last',{key:nk,store});activate({...ART,edits});
+  aSt(done?'Под эти размеры картинки уже подгонялись — взял готовые, бесплатно':`Готово: картинки подогнаны под новые размеры (${kinds.map(k=>FITN[k]).join(', ')}) · ${model} · ${money(cost)} · ${Math.round((Date.now()-t0)/1000)} с. «Вернуть как было» — прежний вариант`);}
+ catch(e){aSt('Не получилось подогнать картинки: '+e.message,true);}
+ finally{clearInterval(tick);fitBusy=false;fitCheck();}}
+const autoFit=()=>{try{return localStorage.getItem('pack.autofit')!=='0';}catch{return true;}};
+function fitNote(t){const el=$a('fitNote');if(!el)return;el.hidden=!t;$a('fitNoteT').textContent=t||'';$a('fitNoteGo').hidden=fitBusy;}
+// после смены размеров: подгоняем сами (если включено и размеры менял человек) или предлагаем кнопку
+function fitCheck(){const k=misfit();const box=$a('aFitBox');
+ if(box){box.hidden=!k.length;$a('aFitT').textContent=k.length?`Картинки нарисованы под другие пропорции: ${k.map(x=>FITN[x]).join(', ')}. Их обрезает край поверхности.`:'';}
+ if(!k.length){fitNote('');fitArm=false;return;}
+ if(fitBusy)return;
+ if(fitArm&&autoFit()){fitArm=false;refit();return;}
+ fitNote('Картинки не под эти пропорции');}
+window.__fitCheck=fitCheck;window.__fitArm=()=>{fitArm=true;};
 $a('aGo').onclick=async()=>{const a=readArt();if(!a.parts.length){aSt('Отметьте, куда наносить',true);return;}await loadBrand();
- if(!ART||a.wall!==ART.wall||a.top!==ART.top||a.style!==ART.style||a.q!==ART.q)a.edits=[];const key=keyOf(a),c=(a.wall||a.top)?await idb.get(key):null;
- if(c){AIMG={wall:c.wall?await createImageBitmap(c.wall):null,top:c.top?await createImageBitmap(c.top):null};await idb.set('art:last',{key,store:c});activate(a);aSt('Картинки прежние — обновил надписи и цвета, бесплатно. Чтобы нарисовать заново, измените описание картинки.');return;}
+ if(!ART||a.wall!==ART.wall||a.side!==ART.side||a.top!==ART.top||a.style!==ART.style||a.q!==ART.q)a.edits=[];const key=keyOf(a),c=(a.wall||a.top)?await idb.get(key):null;
+ if(c){AIMG=await loadImgs(c);await idb.set('art:last',{key,store:c});activate(a);aSt('Картинки прежние — обновил надписи и цвета, бесплатно. Чтобы нарисовать заново, измените описание картинки.');return;}
  runArt(a,key);};
 $a('aText').onclick=async()=>{await loadBrand();activate({...readArt(),});aSt('Надписи обновлены, картинки прежние');};
-$a('aOff').onclick=()=>{ART={...ART,on:false};window.__artName='';AIMG={wall:null,top:null};try{localStorage.removeItem('pack.art');}catch{}sample();setLook({...DEF_LOOK});aSt('');fixUI();};
+$a('aOff').onclick=()=>{ART={...ART,on:false};window.__artName='';AIMG={wall:null,side:null,top:null};try{localStorage.removeItem('pack.art');}catch{}sample();setLook({...DEF_LOOK});aSt('');fixUI();};
+$a('aFitGo').onclick=refit;$a('fitNoteGo').onclick=refit;
+$a('aAuto').checked=autoFit();$a('aAuto').onchange=e=>{try{localStorage.setItem('pack.autofit',e.target.checked?'1':'0');}catch{}};
 $a('aFixGo').onclick=()=>runFix(document.querySelector('input[name=aFixOn]:checked').value,$a('aFix').value);
 $a('aUndo').onclick=undoFix;
 // старт: из ссылки ассистента или прошлое оформление
 (async()=>{const q=new URLSearchParams(location.search).get('art');let a=null;
  let fix=null;
  if(q){try{const j=JSON.parse(q);a={on:true,q:j.q||'medium',parts:Array.isArray(j.on)&&j.on.length?j.on.map(x=>({wall:'label',film:'lid',cap:'cap'})[x]).filter(Boolean):['label','lid','cap']};for(const k in AF)a[k]=j[k]||'';
-  a.edits=Array.isArray(j.edits)?j.edits.map(String).slice(-12):[];if(j.fix)fix={on:j.fixOn==='top'?'top':'wall',text:String(j.fix).slice(0,500)};}catch{}}
+  a.edits=Array.isArray(j.edits)?j.edits.map(String).slice(-12):[];if(j.fix)fix={on:['top','side'].includes(j.fixOn)?j.fixOn:'wall',text:String(j.fix).slice(0,500)};}catch{}}
  // в ссылке нет доработок, а на этом устройстве у того же дизайна они есть — показываем последнюю версию
  if(a&&!a.edits.length){let st=null;try{st=JSON.parse(localStorage.getItem('pack.art')||'null');}catch{}
   if(st&&st.on&&(st.edits||[]).length&&st.wall===a.wall&&st.top===a.top&&st.style===a.style&&(st.q||'medium')===a.q&&await idb.get(keyOf({...a,edits:st.edits})))a.edits=st.edits.slice(-12);}
- if(a&&fix){const pre=(fix.on==='top'?'крышка: ':'стенки: ')+fix.text;if(a.edits[a.edits.length-1]===pre)fix=null;}
- if(a&&fix){const pre=(fix.on==='top'?'крышка: ':'стенки: ')+fix.text,after=await idb.get(keyOf({...a,edits:[...a.edits,pre]}));if(after){a.edits=[...a.edits,pre];fix=null;}}
+ if(a&&fix){const pre=(fix.on==='top'?'крышка: ':fix.on==='side'?'бока: ':'стенки: ')+fix.text;if(a.edits[a.edits.length-1]===pre)fix=null;}
+ if(a&&fix){const pre=(fix.on==='top'?'крышка: ':fix.on==='side'?'бока: ':'стенки: ')+fix.text,after=await idb.get(keyOf({...a,edits:[...a.edits,pre]}));if(after){a.edits=[...a.edits,pre];fix=null;}}
  if(a&&!(await idb.get(keyOf(a))))a.edits=[];
  if(a){fillArt(a);await loadBrand();const key=keyOf(a),c=await idb.get(key);
-  if(c){AIMG={wall:c.wall?await createImageBitmap(c.wall):null,top:c.top?await createImageBitmap(c.top):null};await idb.set('art:last',{key,store:c});activate(a);aSt('Оформление восстановлено из сохранённого');}
+  if(c){AIMG=await loadImgs(c);await idb.set('art:last',{key,store:c});activate(a);aSt('Оформление восстановлено из сохранённого');}
   else{if(window.__showTab)window.__showTab('art');await runArt(a,key);}
   if(fix&&ART&&ART.on){if(window.__showTab)window.__showTab('art');await runFix(fix.on,fix.text);}return;}
  let s=null;try{s=JSON.parse(localStorage.getItem('pack.art')||'null');}catch{}
- if(s&&s.on){fillArt(s);await loadBrand();const last=await idb.get('art:last');if(last&&last.store){AIMG={wall:last.store.wall?await createImageBitmap(last.store.wall):null,top:last.store.top?await createImageBitmap(last.store.top):null};}activate(s);}
+ if(s&&s.on){fillArt(s);await loadBrand();const last=await idb.get('art:last');if(last&&last.store){AIMG=await loadImgs(last.store);}activate(s);}
 })();
 // всё, что сейчас на экране, — в память: отсюда берут сравнение и следующий запуск 3D
 async function saveAll(){const put=(k,v)=>{try{localStorage.setItem(k,v);}catch{}};
