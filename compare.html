@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<script>/* длинные параметры приходят после «#?» — они не уходят на сервер; переносим их в адрес до загрузки остального */if(location.hash.startsWith("#?"))history.replaceState(history.state,"",location.pathname+location.hash.slice(1));</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="favicon.png?v=2">
 <title>Сравнение вариантов упаковки</title>
@@ -65,10 +66,10 @@ const cut=t=>String(t||'').replace(/\s+/g,' ').trim().slice(0,40);
 if(q.has('ta')||q.has('tb'))names={A:cut(q.get('ta')),B:cut(q.get('tb'))};else if(q.has('new')&&!VQ.A&&!VQ.B)names={};
 const showNames=()=>{for(const n of ['A','B'])document.getElementById('t'+n).textContent=names[n]||DEF_N[n];ls.set(NAMES_KEY,JSON.stringify(names));};
 showNames();
-const src=(n,extra)=>PACK+'?embed='+n+(extra?'&'+extra:'');
+const src=(n,extra)=>PACK+(extra?'#?embed='+n+'&'+extra:'?embed='+n);
 const back=()=>PACK+(PWA?'?pwa=1':'');
 document.getElementById('back').href=back();
-if(VQ.A||VQ.B){document.getElementById('one').hidden=false;for(const n of ['A','B'])document.getElementById('o'+n).href=PACK+'?'+(PWA?'pwa=1&':'')+VQ[n];}
+if(VQ.A||VQ.B){document.getElementById('one').hidden=false;for(const n of ['A','B'])document.getElementById('o'+n).href=PACK+'#?'+(PWA?'pwa=1&':'')+VQ[n];}
 let ext={A:0,B:0},ref=0,state={A:null,B:null};
 const send=(n,msg)=>{try{frame[n].contentWindow.postMessage(msg,location.origin);}catch{}};
 const other=n=>n==='A'?'B':'A';

@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<script>/* длинные параметры приходят после «#?» — они не уходят на сервер; переносим их в адрес до загрузки остального */if(location.hash.startsWith("#?"))history.replaceState(history.state,"",location.pathname+location.hash.slice(1));</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="favicon.png?v=2">
 <title>Упаковка 360°</title>
