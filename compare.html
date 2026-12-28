@@ -84,7 +84,7 @@ addEventListener('message',e=>{if(e.origin!==location.origin)return;const d=e.da
 let waitB=null;
 function load(qa,qb){ext={A:0,B:0};ref=0;state={A:null,B:null};fA.src=src('A',qa);
  // одинаковое оформление ИИ рисуем один раз: Б открываем, когда у А картинки готовы (они общие), но не дольше 4 минут
- const artA=new URLSearchParams(qa||'').get('art'),artB=new URLSearchParams(qb||'').get('art');
+ const base=x=>{try{const o=JSON.parse(new URLSearchParams(x||'').get('art')||'null');if(!o)return null;delete o.fix;delete o.fixOn;return JSON.stringify(o);}catch{return null;}},artA=base(qa),artB=base(qb);
  if(artA&&artA===artB){let done=false;const go=()=>{if(done)return;done=true;fB.src=src('B',qb);};waitB=go;setTimeout(go,240000);}
  else fB.src=src('B',qb);}
 (async()=>{
