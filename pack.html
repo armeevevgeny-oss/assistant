@@ -64,7 +64,7 @@ canvas:active{cursor:grabbing}
 <header>
 <a id="back" href="index.html" hidden style="display:inline-block;margin-bottom:8px;color:var(--sub)">← Ассистент</a>
 <h1 id="ttl">Сливочный сыр в лотке 120 × 85 мм</h1>
-<p>3D-концепт упаковки <span id="dimTxt">по замерам образца: верх 120 × 85, дно 100 × 70, высота 70 мм</span>. Покрутите лоток мышью или пальцем. Оформление — демонстрационный пример «МИР упаковки».</p>
+<p>3D-концепт упаковки <span id="dimTxt">по замерам образца: верх 120 × 85, дно 100 × 70, высота 70 мм</span>. Покрутите лоток мышью или пальцем, двумя пальцами — приблизить или отдалить, двойное касание — обычный масштаб. Оформление — демонстрационный пример «МИР упаковки».</p>
 </header>
 <main>
 <section class="stage" aria-label="3D-просмотр лотка">
@@ -605,11 +605,18 @@ function sample(){custom.label=custom.lid=custom.cap=null;paint('label');paint('
 sample();status.textContent='';requestAnimationFrame(loop);
 new ResizeObserver(()=>{dirty=true;}).observe(cv);
 // управление
-let drag=null;
-cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);setAuto(false);});
-cv.addEventListener('pointermove',e=>{if(!drag)return;yaw+=(e.clientX-drag.x)*.01;pitch=Math.max(-.4,Math.min(1.5,pitch+(e.clientY-drag.y)*.008));drag={x:e.clientX,y:e.clientY};dirty=true;});
-cv.addEventListener('pointerup',()=>{drag=null;});cv.addEventListener('pointercancel',()=>{drag=null;});
-cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.7,Math.min(2.2,zoom*Math.exp(-e.deltaY*.001)));dirty=true;},{passive:false});
+// один палец (или мышь) — вращение; два пальца — щипком приблизить и отдалить; двойное касание — исходный масштаб
+let drag=null,pinch=null,lastTap=0;const pts=new Map(),ZMIN=.6,ZMAX=3,setZoom=z=>{zoom=Math.max(ZMIN,Math.min(ZMAX,z));dirty=true;};
+const gap=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)||1;};
+cv.addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});cv.setPointerCapture(e.pointerId);setAuto(false);
+ if(pts.size===2){drag=null;pinch={d:gap(),z:zoom};}else if(pts.size===1){drag={x:e.clientX,y:e.clientY};
+  if(e.pointerType==='touch'){const t=Date.now();if(t-lastTap<300){setZoom(1);lastTap=0;}else lastTap=t;}}});
+cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pinch&&pts.size>=2){setZoom(pinch.z*gap()/pinch.d);return;}
+ if(!drag)return;yaw+=(e.clientX-drag.x)*.01;pitch=Math.max(-.4,Math.min(1.5,pitch+(e.clientY-drag.y)*.008));drag={x:e.clientX,y:e.clientY};dirty=true;});
+const lift=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(pts.size===1){const p=[...pts.values()][0];drag={x:p.x,y:p.y};}else if(!pts.size)drag=null;};
+cv.addEventListener('pointerup',lift);cv.addEventListener('pointercancel',lift);
+cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*.001));},{passive:false});
 cv.addEventListener('keydown',e=>{const k={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]}[e.key];if(k){e.preventDefault();setAuto(false);yaw+=k[0];pitch=Math.max(-.4,Math.min(1.5,pitch+k[1]));dirty=true;}});
 autoBtn.onclick=()=>setAuto(!auto);
 const VIEWS={front:[0,.18],side:[-Math.PI/2,.18],back:[Math.PI,.18],top:[0,1.45]};
