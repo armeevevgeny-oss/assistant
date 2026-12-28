@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ИИ-ассистент МУ</title>
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#f8efec">
 <link rel="manifest" href="manifest.webmanifest?v=2">
 <link rel="icon" href="favicon.png?v=2">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f2f2f2,#121314);--panel:light-dark(#fff,#1d1e20);--ink:light-dark(#1a1a1a,#eeeeee);--sub:light-dark(#595959,#a6a6a6);--line:light-dark(#dedede,#333538);--acc:#ec1b2f;--acc2:light-dark(#f2f2f2,#2a2b2e);--ubub:light-dark(#1a1a1a,#2f3134);--warn:#c2410c}
+:root{color-scheme:light;--bg:light-dark(#f2f2f2,#121314);--panel:light-dark(#fff,#1d1e20);--ink:light-dark(#1a1a1a,#eeeeee);--sub:light-dark(#595959,#a6a6a6);--line:light-dark(#dedede,#333538);--acc:#ec1b2f;--acc2:light-dark(#f2f2f2,#2a2b2e);--ubub:light-dark(#1a1a1a,#2f3134);--warn:#c2410c}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
@@ -22,20 +22,31 @@ button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-vis
 </head>
 <body>
 <style>
-.top{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px));background:#fff;color:#1a1a1a;border-bottom:3px solid var(--acc)}
-.top img{height:34px;width:auto;display:block}
-.top h1{font-size:19px;margin:0;flex:1;white-space:nowrap}
-.top a{color:#1a1a1a;text-decoration:none;display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid #dedede;font-size:15px;white-space:nowrap}
-#total{font-size:14px;color:#595959;white-space:nowrap}
+/* фирменная подложка: контейнеры слева и крышки справа, лёгкое смещение за мышью на компьютере */
+body{background:#f8efec;color:#262329;--red:#da1026}
+.scene{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+.pan{position:absolute;inset:-8px -4vw;will-change:transform;transition:transform .55s cubic-bezier(.15,.63,.24,1);filter:blur(1.35px)}
+.pan:before,.pan:after{content:"";position:absolute;inset:0;background:url("bg-containers.jpg") left center / max(121vw,178vh) auto no-repeat}
+.pan:after{background-position:right center;mask-image:linear-gradient(90deg,transparent 45%,#000 55%);-webkit-mask-image:linear-gradient(90deg,transparent 45%,#000 55%)}
+@media(max-aspect-ratio:4/3){.pan:before,.pan:after{background-size:128vw 100%}}
+@media(max-width:680px){.pan:before,.pan:after{background-size:132vw 100%}}
+.top{display:flex;align-items:center;gap:14px;padding:calc(18px + env(safe-area-inset-top,0px)) max(clamp(16px,3vw,60px),env(safe-area-inset-right,0px)) 10px max(clamp(16px,3vw,60px),env(safe-area-inset-left,0px))}
+.top img{width:64px;height:64px;border-radius:18px;box-shadow:0 6px 21px #55122317;display:block}
+.top h1{font-size:21px;margin:0;font-weight:700;letter-spacing:-.6px;line-height:1.15}
+.top h1 small{display:block;font-size:14px;font-weight:500;letter-spacing:.1px;margin-top:3px;color:#55474a}
+body:not(.home) .top{padding-top:calc(10px + env(safe-area-inset-top,0px));padding-bottom:6px}
+body:not(.home) .top img{width:44px;height:44px;border-radius:13px}
+body:not(.home) .top h1{font-size:18px}body:not(.home) .top h1 small{font-size:12px;margin-top:1px}
+@media(max-width:680px){.top{gap:10px}.top img{width:56px;height:56px;border-radius:15px}.top h1{font-size:18px}.top h1 small{font-size:12px}}
 </style>
+<div class="scene" aria-hidden="true"><div class="pan" id="pan"></div></div>
 <header class="top">
- <img src="mark.png" alt="МУ">
- <h1>ИИ-ассистент</h1>
- <span id="total" title="Стоимость запросов в этой теме">$0.00</span>
- <a href="pack.html?pwa=1">Упаковка 3D</a>
+ <img src="brand-logo.png" alt="">
+ <h1>ИИ-ассистент<small>Мир Упаковки</small></h1>
 </header>
 <style>
-main{flex:1;overflow-y:auto;padding:16px max(12px,4vw)}
+main{flex:1;overflow-y:auto;padding:8px max(12px,4vw) 16px}
+body.home main{display:none}
 .wrap{max-width:860px;margin:0 auto}
 .empty h2{font-size:clamp(26px,4vw,38px);line-height:1.1;margin:8px 0}
 .empty b{color:var(--acc)}
@@ -44,8 +55,9 @@ main{flex:1;overflow-y:auto;padding:16px max(12px,4vw)}
 .chips button{font-size:15px;background:var(--acc2);border-color:transparent}
 .msg{margin:14px 0;display:flex;flex-direction:column}
 .msg.u{align-items:flex-end}
-.bub{max-width:100%;padding:12px 16px;border-radius:18px;background:var(--panel);border:1px solid var(--line);overflow-wrap:anywhere}
-.u .bub{background:var(--ubub);color:#fff;border-color:var(--ubub);max-width:85%;white-space:pre-wrap}
+.bub{max-width:100%;padding:12px 16px;border-radius:20px;background:#fffffff2;border:1px solid #fff;box-shadow:0 10px 30px #59102614,0 2px 8px #56122d08;overflow-wrap:anywhere}
+.u .bub{background:#262329;color:#fff;border-color:#262329;max-width:85%;white-space:pre-wrap}
+.msg .meta{align-self:flex-start;background:#fffffff0;border-radius:10px;padding:3px 10px;margin-top:6px}
 .bub pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;overflow-x:auto;font-size:14px;white-space:pre}
 .bub table{border-collapse:collapse;display:block;overflow-x:auto}
 .bub td,.bub th{border:1px solid var(--line);padding:4px 8px;font-size:14px}
@@ -81,47 +93,100 @@ main{flex:1;overflow-y:auto;padding:16px max(12px,4vw)}
 </style>
 <main id="scroll"><div class="wrap" id="list"></div></main>
 <style>
-.comp{border-top:1px solid var(--line);background:var(--panel);padding:10px max(12px,4vw) calc(10px + env(safe-area-inset-bottom,0px))}
-.comp .wrap{display:grid;gap:8px}
+.comp{padding:0 max(8px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+.card{display:grid;gap:10px;width:min(860px,100%);margin:0 auto;padding:14px 14px 10px;border:1px solid #fff;background:#fffafaeb;border-radius:26px;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);box-shadow:0 24px 70px #59102622,0 3px 12px #56122d08}
+.hello{display:none;text-align:center}
+.hello h2{font-size:clamp(28px,3vw,42px);letter-spacing:-1.4px;line-height:1.2;margin:0}
+.hello p{margin:10px auto 12px;color:#69636a;line-height:1.45}
+body.home .comp{flex:1;display:grid;place-items:center;padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
+body.home .card{width:min(710px,92vw);padding:38px 38px 20px;border-radius:30px;gap:14px}
+body.home .hello{display:block}
+.box{padding:12px 12px 10px;border:1px solid #e4dbdc;border-radius:20px;background:#fff;box-shadow:0 4px 14px #60303709;display:grid;gap:6px}
+.tools{display:flex;align-items:center;gap:8px}
+.ic{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.model{position:relative;display:inline-flex;align-items:center;color:#574f55;font-size:14px;margin-right:auto}
+.model select{appearance:none;-webkit-appearance:none;border:0;background:none;font-size:14px;font-weight:500;color:inherit;padding:8px 22px 8px 4px;min-height:40px;cursor:pointer;max-width:58vw;text-overflow:ellipsis}
+.model .ic{position:absolute;right:2px;width:15px;height:15px;pointer-events:none}
+.quick{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:10px}
+.quick button,.quick a{display:flex;align-items:center;justify-content:center;gap:9px;min-height:52px;background:#ffffffbf;border:1px solid #e8dfe0;border-radius:14px;font-size:15px;font-weight:500;color:inherit;text-decoration:none;padding:6px 10px}
+.quick .ic{color:var(--red)}
+.quick button:hover,.quick a:hover{border-color:#c9b9bb}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #e8dfe0;padding-top:10px;color:#736970;font-size:14px}
+.foot button{display:inline-flex;align-items:center;gap:8px;min-height:36px;border:0;background:none;padding:4px 2px;font-size:14px;color:inherit}
+.foot .ic{width:18px;height:18px}
+#total{white-space:nowrap}
+.hintrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;color:#69636a}
+.hintrow:not(:has(#hint:not(:empty))):not(:has(#sttRetry:not([hidden]))){display:none}
+#sttRetry{min-height:36px;font-size:14px;padding:4px 12px}
+body:not(.home) .quick{gap:6px}
+body:not(.home) .quick button,body:not(.home) .quick a{min-height:40px;font-size:14px;border-radius:12px}
+body:not(.home) .foot{padding-top:6px}
+@media(max-width:680px){
+ body.home .card{padding:26px 12px 16px;border-radius:23px;width:min(710px,calc(100vw - 16px))}
+ body.home .box{padding:12px 8px 10px}
+ .hello h2{font-size:28px;letter-spacing:-1px}.hello p{font-size:14px;max-width:320px}
+ .quick{grid-template-columns:repeat(3,1fr);gap:6px}
+ body.home .quick button,body.home .quick a{font-size:12px;flex-direction:column;gap:5px;padding:8px 2px;min-height:76px;text-align:center}
+ body:not(.home) .quick .lx{display:none}
+ body:not(.home) .quick button,body:not(.home) .quick a{font-size:12.5px;gap:5px;padding:2px 4px;min-height:36px;white-space:nowrap}
+ body:not(.home) .quick .ic{width:17px;height:17px}
+ body:not(.home) textarea#inp{min-height:30px}
+ body:not(.home) .box{padding:8px 8px 6px;gap:2px}
+ body:not(.home) .foot{padding-top:4px}body:not(.home) .foot button{min-height:30px}
+ .model select{font-size:11.5px;padding-right:17px;max-width:none}.model .ic{width:13px}.tools{gap:4px}
+ .ib{width:36px;height:36px;min-height:36px}.ib .ic{width:19px;height:19px}#send{width:38px;height:38px}#send .ic{width:21px;height:21px}
+ .card{padding:10px 10px 6px;border-radius:22px}
+}
 .pend{display:flex;flex-wrap:wrap;gap:6px}
 .pend span{font-size:13px;background:var(--acc2);border-radius:999px;padding:4px 6px 4px 12px;display:inline-flex;align-items:center;gap:4px}
 .pend button{min-height:28px;padding:0 8px;border:0;background:transparent}
 .row{display:flex;gap:8px;align-items:flex-end}
-textarea#inp{flex:1;resize:none;min-height:48px;max-height:40vh;padding:12px 14px;border-radius:18px;border:1px solid var(--line);background:var(--bg);font-size:16px}
-.ib{width:48px;height:48px;padding:0;display:grid;place-items:center;flex:none}
-#send{background:var(--acc);color:#fff;border-color:var(--acc)}
+textarea#inp{width:100%;resize:none;min-height:44px;max-height:40vh;padding:4px 6px;border:0;background:none;font-size:18px;outline:none}
+body.home textarea#inp{min-height:72px}
+textarea#inp::placeholder{color:#918b90}
+@media(max-width:680px){textarea#inp{font-size:16px}}
+.ib{width:42px;height:42px;min-height:42px;padding:0;display:grid;place-items:center;flex:none;border-radius:50%;border:0;background:#f6f4f4;color:#262329}
+#send{background:linear-gradient(150deg,#f72a37,#c5001a);color:#fff;box-shadow:0 4px 9px #ce051933;width:46px;height:46px}
+#send .ic{stroke-width:2.2;width:24px;height:24px}
+#mic{font-size:13px;font-variant-numeric:tabular-nums}
 #send:disabled{opacity:.5}
-#mic.rec{background:var(--warn);color:#fff;border-color:var(--warn)}
-.modebar{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--sub);flex-wrap:wrap}
-.modebar select{border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--bg);font-size:14px;min-height:36px;max-width:100%;order:5;flex-basis:100%}
-.modebar button{min-height:36px;font-size:14px;padding:4px 12px}
-.modebar .sp{flex:1}
-#tplBtn[aria-expanded=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+#mic.rec{background:var(--warn);color:#fff;width:auto;padding:0 12px;border-radius:21px}
+#tplBtn[aria-expanded=true]{background:#262329;color:#fff;border-color:#262329}#tplBtn[aria-expanded=true] .ic{color:#fff}
 #tpl{display:flex;flex-wrap:wrap;gap:6px;max-height:34vh;overflow-y:auto}
 #tpl[hidden]{display:none}
 #tpl button{min-height:36px;font-size:14px;padding:4px 12px;background:var(--acc2);border-color:transparent}
-#hint{flex-basis:100%;order:6}
+#hint:empty{display:none}
 </style>
 <footer class="comp">
- <div class="wrap">
+ <div class="card">
+  <div class="hello"><h2>Чем могу помочь?</h2><p>Напишите задачу, скажите её голосом или прикрепите файл.</p></div>
   <div id="tpl" hidden></div>
   <div class="pend" id="pend"></div>
-  <div class="row">
-   <button class="ib" id="att" title="Прикрепить файл" aria-label="Прикрепить файл">＋</button>
-   <input type="file" id="file" multiple hidden accept="image/*,application/pdf,.pdf,.csv,.xlsx,.xls,.txt,.md,.eml,.json,.docx,audio/*">
+  <section class="box">
    <textarea id="inp" rows="1" placeholder="Голосом или текстом…" aria-label="Сообщение"></textarea>
-   <button class="ib" id="mic" title="Надиктовать" aria-label="Надиктовать">🎙</button>
-   <button class="ib" id="send" title="Отправить" aria-label="Отправить">➤</button>
-  </div>
-  <div class="modebar">
-   <button id="tplBtn" aria-expanded="false" aria-controls="tpl">Шаблоны запросов</button>
-   <select id="modeSel" aria-label="Модель"><option value="auto">Claude, при сбое — ChatGPT</option><option value="claude">Только Claude</option><option value="gpt">Только ChatGPT</option></select>
-   <button id="newChat" title="Начать новую тему: история прошлой темы больше не отправляется модели">Новая тема</button>
-   <button id="openSet">Настройки</button>
-   <span id="hint"></span><button id="sttRetry" type="button" hidden>Повторить расшифровку</button>
-  </div>
+   <div class="tools">
+    <button class="ib" id="att" title="Прикрепить файл" aria-label="Прикрепить файл"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button>
+    <input type="file" id="file" multiple hidden accept="image/*,application/pdf,.pdf,.csv,.xlsx,.xls,.txt,.md,.eml,.json,.docx,audio/*">
+    <label class="model"><select id="modeSel" aria-label="Модель"><option value="auto">Claude, при сбое — ChatGPT</option><option value="claude">Только Claude</option><option value="gpt">Только ChatGPT</option></select><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></label>
+    <button class="ib" id="mic" title="Надиктовать" aria-label="Надиктовать"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
+    <button class="ib" id="send" title="Отправить" aria-label="Отправить"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button>
+   </div>
+  </section>
+  <div class="hintrow"><span id="hint"></span><button id="sttRetry" type="button" hidden>Повторить расшифровку</button></div>
+  <nav class="quick">
+   <button id="tplBtn" aria-expanded="false" aria-controls="tpl"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Шаблоны<span class="lx"> запросов</span></span></button>
+   <a href="pack.html?pwa=1"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2L3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><span>Упаковка 3D</span></a>
+   <button id="newChat" title="Начать новую тему: история прошлой темы больше не отправляется модели"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg><span>Новая тема</span></button>
+  </nav>
+  <div class="foot"><button id="openSet"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7h3m6 0h11M2 17h11m6 0h3M5 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M13 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg>Настройки</button><span id="total" title="Стоимость запросов в этой теме">Тема: $0.00</span></div>
  </div>
 </footer>
+<script>
+// подложка чуть смещается за мышью (на телефоне — нет)
+(()=>{const p=document.getElementById('pan');if(!p||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const reset=()=>p.style.transform='translate3d(0,0,0)';
+ addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const x=Math.max(-1,Math.min(1,2*e.clientX/innerWidth-1));p.style.transform='translate3d('+(-3*x)+'vw,0,0)';},{passive:true,capture:true});
+ document.documentElement.addEventListener('pointerleave',reset);addEventListener('blur',reset);})();
+</script>
 <style>
 dialog{border:0;border-radius:20px;padding:0;max-width:min(720px,96vw);width:100%;background:var(--panel);color:var(--ink)}
 dialog::backdrop{background:#0008}
@@ -393,7 +458,7 @@ $('inp').addEventListener('input',grow);
 function setHint(t,bad){$('hint').textContent=t;$('hint').className=bad?'err':'';}
 
 // ---------------- голос ----------------
-let rec=null,chunks=[],t0=0,tick=null,lastVoice=null;
+let rec=null,chunks=[],t0=0,tick=null,lastVoice=null;const MIC_IC=$('mic').innerHTML;
 // расшифровка последней записи; при сбое связи запись не теряется — кнопка «Повторить»
 async function runStt(){if(!lastVoice)return;$('sttRetry').hidden=true;setHint('Расшифровываю…');
  try{const txt=await transcribe(lastVoice.blob,lastVoice.name);lastVoice=null;$('inp').value=($('inp').value?$('inp').value+' ':'')+txt;grow();setHint('Проверьте текст и отправьте');}
@@ -405,7 +470,7 @@ $('mic').onclick=async()=>{
  try{const st=await navigator.mediaDevices.getUserMedia({audio:true});
   const mime=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
   rec=new MediaRecorder(st,mime?{mimeType:mime}:{});chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
-  rec.onstop=async()=>{st.getTracks().forEach(x=>x.stop());clearInterval(tick);$('mic').classList.remove('rec');$('mic').textContent='🎙';
+  rec.onstop=async()=>{st.getTracks().forEach(x=>x.stop());clearInterval(tick);$('mic').classList.remove('rec');$('mic').innerHTML=MIC_IC;
    const type=rec.mimeType||'audio/webm',blob=new Blob(chunks,{type});rec=null;setHint('Расшифровываю…');
    lastVoice={blob,name:'voice.'+(type.includes('mp4')?'m4a':'webm')};await runStt();};
   rec.start();t0=Date.now();$('mic').classList.add('rec');tick=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);$('mic').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');},500);setHint('Идёт запись — нажмите ещё раз, чтобы закончить');
@@ -512,7 +577,8 @@ const CMDS=[['Исследование + презентация','Исследу
  ['Можно ли загружать?','У меня документ: [опишите словами, что в нём]. Можно ли с ним работать здесь?']];
 function draw(){
  const L=$('list');
- if(!chat.length){L.innerHTML=`<div class="empty"><h2>Что сделать?</h2><p>Скажите команду голосом (кнопка 🎙), напишите или прикрепите файл: фото, PDF, таблицу, голосовое. Готовые команды из обучения — по кнопке <b>«Шаблоны запросов»</b> внизу.</p></div>`;return;}
+ document.body.classList.toggle('home',!chat.length);
+ if(!chat.length){L.innerHTML='';return;}
  L.innerHTML='';
  chat.forEach(m=>{const d=document.createElement('div');d.className='msg '+(m.role==='user'?'u':'a');
   if(m.role==='user'){d.innerHTML=`<div class="bub">${esc(m.text||'')}${(m.att||[]).length?`<div class="att">${m.att.map(a=>`<span>${esc(a.name)}${a.lost?' (недоступен)':''}</span>`).join('')}</div>`:''}</div>`;}
@@ -522,7 +588,7 @@ function draw(){
  scrollEnd();}
 function scrollEnd(){const s=$('scroll');s.scrollTop=s.scrollHeight;}
 $('newChat').onclick=()=>{if(chat.length&&!confirmNew())return;chat=[];pending=[];drawPending();saveChat();draw();total();};
-let armed=0;function confirmNew(){if(Date.now()-armed<4000)return true;armed=Date.now();$('newChat').textContent='Точно? Нажмите ещё раз';setTimeout(()=>$('newChat').textContent='Новая тема',4000);return false;}
+let armed=0;function confirmNew(){if(Date.now()-armed<4000)return true;armed=Date.now();const nl=$('newChat').querySelector('span')||$('newChat');nl.textContent='Точно? Ещё раз';setTimeout(()=>nl.textContent='Новая тема',4000);return false;}
 
 // ---------------- шаблоны ----------------
 $('tpl').innerHTML=CMDS.map((c,i)=>`<button data-c="${i}">${esc(c[0])}</button>`).join('');
