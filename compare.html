@@ -41,7 +41,7 @@ iframe{flex:1;width:100%;border:0;min-height:0;background:var(--bg)}
  <div class="col"><div class="lab"><b>А</b><span id="tA">Исходный вариант</span></div><iframe id="fA" title="Вариант А"></iframe></div>
  <div class="col"><div class="lab"><b>Б</b><span id="tB">Изменённый вариант</span></div><iframe id="fB" title="Вариант Б"></iframe></div>
 </div>
-<div class="small">Сравнение двух вариантов работает на компьютере: на узком экране два макета рядом не помещаются. <a id="back" href="pack.html">Вернуться к макету</a></div>
+<div class="small">Сравнение двух вариантов работает на компьютере: на узком экране два макета рядом не помещаются. <span id="one" hidden><br><br>Можно открыть каждый вариант отдельно: <a id="oA" href="#">вариант А</a> · <a id="oB" href="#">вариант Б</a><br><br></span> <a id="back" href="pack.html">Вернуться к макету</a></div>
 <script>
 const q=new URLSearchParams(location.search),PACK=(q.get('p')||'pack.html').replace(/[^\w.\-]/g,'')||'pack.html',PWA=q.has('pwa');
 const KEYS=['pack.dims','pack.dims.tray','pack.dims.cup','pack.look','pack.fill','pack.lid','pack.art','pack.tab'];
@@ -54,9 +54,20 @@ const idb=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=index
 async function copyVariant(from,to){for(const k of KEYS)ls.set(sfx(k,to),ls.get(sfx(k,from)));await idb.set(sfx('art:last',to),await idb.get(sfx('art:last',from)));}
 async function swapVariants(){const tmp='T';await copyVariant('A',tmp);await copyVariant('B','A');await copyVariant(tmp,'B');for(const k of KEYS)ls.set(sfx(k,tmp),null);await idb.set(sfx('art:last',tmp),undefined);}
 const fA=document.getElementById('fA'),fB=document.getElementById('fB'),frame={A:fA,B:fB};
-const src=n=>PACK+'?embed='+n;
+// варианты из голосовой команды: a и b — параметры макета (как в обычной ссылке на 3D), ta и tb — подписи
+const OK=['dims','shape','rim','capH','skirt','panel','lid','look','art','ml','fit','fill'];
+const clean=v=>{if(!v)return '';const i=new URLSearchParams(v),o=new URLSearchParams();for(const k of OK)if(i.has(k))o.set(k,i.get(k).slice(0,4000));return o.toString();};
+const VQ={A:clean(q.get('a')),B:clean(q.get('b'))};
+const NAMES_KEY='pack.cmpnames',DEF_N={A:'Исходный вариант',B:'Изменённый вариант'};
+let names=(()=>{try{return JSON.parse(ls.get(NAMES_KEY))||{}}catch{return {}}})();
+const cut=t=>String(t||'').replace(/\s+/g,' ').trim().slice(0,40);
+if(q.has('ta')||q.has('tb'))names={A:cut(q.get('ta')),B:cut(q.get('tb'))};else if(q.has('new')&&!VQ.A&&!VQ.B)names={};
+const showNames=()=>{for(const n of ['A','B'])document.getElementById('t'+n).textContent=names[n]||DEF_N[n];ls.set(NAMES_KEY,JSON.stringify(names));};
+showNames();
+const src=(n,extra)=>PACK+'?embed='+n+(extra?'&'+extra:'');
 const back=()=>PACK+(PWA?'?pwa=1':'');
 document.getElementById('back').href=back();
+if(VQ.A||VQ.B){document.getElementById('one').hidden=false;for(const n of ['A','B'])document.getElementById('o'+n).href=PACK+'?'+(PWA?'pwa=1&':'')+VQ[n];}
 let ext={A:0,B:0},ref=0,state={A:null,B:null};
 const send=(n,msg)=>{try{frame[n].contentWindow.postMessage(msg,location.origin);}catch{}};
 const other=n=>n==='A'?'B':'A';
@@ -66,13 +77,21 @@ addEventListener('message',e=>{if(e.origin!==location.origin)return;const d=e.da
  else if(d.type==='extent'){ext[n]=d.ext;const r=Math.max(ext.A,ext.B);if(Math.abs(r-ref)>.01){ref=r;send('A',{type:'scale',ref});send('B',{type:'scale',ref});}}
  else if(d.type==='cam'||d.type==='show'||d.type==='tab'||d.type==='scroll')send(other(n),d);
  else if(d.type==='state'){state[n]=d.state;send(other(n),{type:'other',state:d.state});}
+ else if(d.type==='artReady'){if(n==='A'&&waitB){const f=waitB;waitB=null;f();}}
  else if(d.type==='snapped'){snaps[n]=d;if(snaps.A&&snaps.B)composePng();}});
-function load(){ext={A:0,B:0};ref=0;state={A:null,B:null};fA.src=src('A');fB.src=src('B');}
+let waitB=null;
+function load(qa,qb){ext={A:0,B:0};ref=0;state={A:null,B:null};fA.src=src('A',qa);
+ // одинаковое оформление ИИ рисуем один раз: Б открываем, когда у А картинки готовы (они общие), но не дольше 4 минут
+ const artA=new URLSearchParams(qa||'').get('art'),artB=new URLSearchParams(qb||'').get('art');
+ if(artA&&artA===artB){let done=false;const go=()=>{if(done)return;done=true;fB.src=src('B',qb);};waitB=go;setTimeout(go,240000);}
+ else fB.src=src('B',qb);}
 (async()=>{
- if(q.has('new')||!ls.get('pack.dims@A')){await copyVariant(null,'A');await copyVariant(null,'B');q.delete('new');history.replaceState(null,'','?'+q.toString());}
- load();})();
-document.getElementById('resetB').onclick=async()=>{await copyVariant('A','B');fB.src=src('B');};
-document.getElementById('swap').onclick=async()=>{await swapVariants();load();};
+ const fromVoice=!!(VQ.A||VQ.B);
+ if(q.has('new')||fromVoice||!ls.get('pack.dims@A')){await copyVariant(null,'A');await copyVariant(null,'B');}
+ if(q.has('new')||fromVoice||q.has('ta')||q.has('tb')){for(const k of ['new','a','b','ta','tb'])q.delete(k);history.replaceState(null,'',q.toString()?'?'+q.toString():location.pathname);}
+ const mq=matchMedia('(min-width:1100px)');if(mq.matches)load(VQ.A,VQ.B);else mq.addEventListener('change',function h(e){if(e.matches){mq.removeEventListener('change',h);load(VQ.A,VQ.B);}});})();
+document.getElementById('resetB').onclick=async()=>{await copyVariant('A','B');names.B=names.A?names.A+' (копия)':'';showNames();fB.src=src('B');};
+document.getElementById('swap').onclick=async()=>{await swapVariants();names={A:names.B,B:names.A};showNames();load();};
 async function keep(n){await copyVariant(n,null);location.href=back();}
 document.getElementById('keepA').onclick=()=>keep('A');
 document.getElementById('keepB').onclick=()=>keep('B');
@@ -84,7 +103,7 @@ async function composePng(){const imgs=await Promise.all(['A','B'].map(n=>new Pr
  c.width=w*2+pad*3;c.height=h+head+foot;const x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,c.width,c.height);
  ['A','B'].forEach((n,i)=>{const ox=pad+i*(w+pad);x.drawImage(imgs[i],ox+(w-imgs[i].width)/2,head);
   x.fillStyle=i?'#ec1b2f':'#1a1a1a';x.beginPath();x.arc(ox+18,head/2,16,0,Math.PI*2);x.fill();x.fillStyle='#fff';x.font='700 18px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(i?'Б':'А',ox+18,head/2);
-  x.fillStyle='#1a1a1a';x.textAlign='left';x.font='700 20px Arial';x.fillText(snaps[n].title,ox+44,head/2);
+  x.fillStyle='#1a1a1a';x.textAlign='left';x.font='700 20px Arial';x.fillText((names[n]?names[n]+' · ':'')+snaps[n].title,ox+44,head/2);
   x.font='15px Arial';x.fillStyle='#444';x.textBaseline='top';const lines=[snaps[n].dims,...String(snaps[n].vol).split('\n')];lines.forEach((t,j)=>x.fillText(String(t).slice(0,110),ox,head+h+12+j*22));});
  c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='sravnenie-variantov.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);},'image/png');}
 </script>

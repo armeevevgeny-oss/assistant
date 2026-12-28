@@ -649,6 +649,11 @@ if(EMBED){
  document.querySelectorAll('[data-show]').forEach(b=>b.addEventListener('click',()=>{if(!showSync)toParent({type:'show',show:b.dataset.show});}));
  let stT=0;const pushState=()=>{clearTimeout(stT);stT=setTimeout(()=>toParent({type:'state',state:collectState()}),250);};
  document.addEventListener('input',pushState,true);document.addEventListener('change',pushState,true);document.addEventListener('click',pushState,true);addEventListener('traychange',pushState);
+ // параметры из ссылки (голосовая команда «сравни…») запоминаем в своём варианте, чтобы «Поменять местами» и обновление страницы их не теряли
+ {const P=new URLSearchParams(location.search),put=(k,v)=>{try{localStorage.setItem(k,v);}catch{}};
+  if(P.has('dims')&&DIMS){put('pack.dims',JSON.stringify(DIMS));put('pack.dims.'+DIMS.shape,JSON.stringify(DIMS));}
+  if(P.has('look'))put('pack.look',JSON.stringify(LOOK));if(P.has('lid'))put('pack.lid',lidType);if(P.has('fill'))put('pack.fill',JSON.stringify({pct:FILL.pct}));
+  if([...P.keys()].some(k=>k!=='embed'))addEventListener('DOMContentLoaded',()=>history.replaceState(null,'','?embed='+EMBED));}
  setTimeout(pushState,600);toParent({type:'ready'});
 }
 function collectState(){const inputs={};document.querySelectorAll('#panel input[id],#panel select[id],#panel textarea[id]').forEach(e=>{if(e.type==='file'||e.type==='password')return;inputs[e.id]=e.type==='checkbox'?String(e.checked):e.value;});
@@ -805,7 +810,7 @@ async function genImage(prompt,q){let S={};try{S=JSON.parse(localStorage.getItem
 const wallPrompt=a=>`Иллюстрация для этикетки пищевой упаковки: ${a.wall}. ${a.style?'Стиль и цвета: '+a.style+'. ':''}Горизонтальная композиция, главный объект по центру и занимает около 70% кадра, аппетитно, высокая детализация. Фон спокойный, однотонный, светлый, плавно уходит к краям. Никакого текста, букв, цифр, логотипов, упаковки, рамок и водяных знаков.`;
 const topPrompt=a=>`Вид строго сверху для печати на крышке пищевой упаковки: ${a.top}. ${a.style?'Стиль и цвета: '+a.style+'. ':''}Главный объект по центру, края кадра спокойные. Никакого текста, букв, цифр, логотипов, упаковки и рамок.`;
 function applyArtLook(){const ch={};if(ART.parts.includes('label'))ch.wall='print';if(ART.parts.includes('lid'))ch.film='print';if(ART.parts.includes('cap'))ch.cap='print';setLook(ch);}
-function activate(a){ART={...a,on:true};window.__artName=a.product||'';custom.label=custom.lid=custom.cap=null;try{localStorage.setItem('pack.art',JSON.stringify(ART));}catch{}applyArtLook();repaintArt();}
+function activate(a){toParent({type:'artReady'});ART={...a,on:true};window.__artName=a.product||'';custom.label=custom.lid=custom.cap=null;try{localStorage.setItem('pack.art',JSON.stringify(ART));}catch{}applyArtLook();repaintArt();}
 async function runArt(a,key){
  if(!a.wall&&!a.top){activate(a);aSt('Картинки не заказаны — нанесены только надписи и бренд.');return;}
  const jobs=[];if(a.wall&&a.parts.includes('label'))jobs.push(['wall',wallPrompt(a)]);if(a.top&&(a.parts.includes('lid')||a.parts.includes('cap')))jobs.push(['top',topPrompt(a)]);
@@ -816,7 +821,7 @@ async function runArt(a,key){
   const cost=res.reduce((s,r)=>r.cost==null?NaN:s+r.cost,0);
   aSt(`Готово: ${jobs.length} ${jobs.length===1?'картинка':'картинки'} · ${res[0].model} · ${isNaN(cost)?'стоимость смотрите в кабинете OpenAI':'$'+(cost<0.005?'<0.01':cost.toFixed(2))} · ${Math.round((Date.now()-t0)/1000)} с`);}
  catch(e){aSt('Не получилось: '+e.message,true);}
- finally{clearInterval(tick);$a('aGo').disabled=false;}}
+ finally{clearInterval(tick);$a('aGo').disabled=false;toParent({type:'artReady'});}}
 $a('aGo').onclick=async()=>{const a=readArt();if(!a.parts.length){aSt('Отметьте, куда наносить',true);return;}await loadBrand();runArt(a,artKey(JSON.stringify([a.wall,a.top,a.style,a.q])));};
 $a('aText').onclick=async()=>{await loadBrand();activate({...readArt(),});aSt('Надписи обновлены, картинки прежние');};
 $a('aOff').onclick=()=>{ART={...ART,on:false};window.__artName='';AIMG={wall:null,top:null};try{localStorage.removeItem('pack.art');}catch{}sample();setLook({...DEF_LOOK});aSt('');};
