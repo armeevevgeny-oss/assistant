@@ -35,7 +35,12 @@ main{max-width:1680px;margin:0 auto;padding:8px max(2.5vw,16px) 32px;display:gri
 #vBar{display:grid;gap:8px;margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
 #vBar textarea{width:100%;min-height:60px;resize:vertical;font:inherit;font-size:16px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 #vBar .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#vBar small{color:var(--sub)}
-#cmpBtn{display:none}@media(min-width:1100px){html:not(.embed) #cmpBtn{display:inline-flex}}
+#cmpBtn{display:none}
+html.demo #back,html.demo #cmpBtn,html.demo #demoBtn,html.demo #vMic,html.demo #vBar,html.demo #fitNote,html.demo .ctrl.seg[aria-label="Укупорка"],html.demo [data-shape]{display:none!important}
+html.demo #panel input,html.demo #panel select,html.demo #panel textarea{pointer-events:none;background:transparent;border-color:transparent;-webkit-appearance:none;appearance:none}
+html.demo #panel .row button,html.demo #panel .sg button{pointer-events:none}
+html.demo .edHint{display:none}
+.demoNote{display:none}html.demo .demoNote{display:block;margin:6px 0 0;padding:8px 12px;border-radius:12px;background:#fff8e6;border:1px solid #e9b949;color:#3d3420;font-size:14px}@media(min-width:1100px){html:not(.embed) #cmpBtn{display:inline-flex}}
 html.embed header>p,html.embed #back{display:none}html.embed header{padding-top:8px}html.embed h1{font-size:20px}
 html.embed main{padding-top:0}
 html.embed .tabs{flex-wrap:wrap;overflow:visible}
@@ -70,6 +75,7 @@ canvas:active{cursor:grabbing}
 </style>
 <header>
 <a id="back" href="index.html" hidden style="display:inline-block;margin-bottom:8px;color:var(--sub)">← Ассистент</a>
+<div class="demoNote">Демонстрационный 3D-макет для ознакомления: покрутите модель, посмотрите детали и расчёты. Изменить макет в этом файле нельзя.</div>
 <h1 id="ttl">Сливочный сыр в лотке 120 × 85 мм</h1>
 <p>3D-концепт упаковки <span id="dimTxt">по замерам образца: верх 120 × 85, дно 100 × 70, высота 70 мм</span>. Покрутите лоток мышью или пальцем, двумя пальцами — приблизить или отдалить, двойное касание — обычный масштаб. Оформление — демонстрационный пример «МИР упаковки».</p>
 </header>
@@ -93,6 +99,7 @@ canvas:active{cursor:grabbing}
   <span class="sep"></span>
   <button id="cmpBtn" title="Два варианта рядом: размеры, дизайн, расчёты">Сравнить два варианта</button>
   <button id="shot">Сохранить ракурс PNG</button>
+  <button id="demoBtn" title="Один HTML-файл с этим макетом: клиент сможет крутить модель и смотреть расчёты, но не менять его">Демо для клиента</button>
  </div>
  <div id="vBar" hidden aria-live="polite"><small id="vSt"></small><textarea id="vTxt" aria-label="Правка для ассистента"></textarea>
   <div class="row"><button id="vSend" class="pri" style="background:var(--acc,#da1026);color:#fff;border-color:transparent">Отправить ассистенту</button><button id="vRetry" hidden>Повторить расшифровку</button><button id="vCancel">Отмена</button></div></div>
@@ -277,7 +284,7 @@ legend{font-weight:700;padding:0 6px}
 </style>
 <section class="calc card" id="calcCard" aria-labelledby="calcT">
  <h2 id="calcT">Сколько лотков в коробе и на паллете</h2>
- <p>Расчёт для технолога и директора по производству. Меняйте цифры — результат и схема укладки пересчитываются сразу. Шаг вложения и короб в примере условные: точные значения дают конструкторы.</p>
+ <p>Расчёт для технолога и директора по производству. <span class="edHint">Меняйте цифры — результат и схема укладки пересчитываются сразу. </span>Шаг вложения и короб в примере условные: точные значения дают конструкторы.</p>
  <div class="cgrid">
   <div>
    <fieldset><legend>Лоток, мм</legend>
@@ -314,6 +321,10 @@ legend{font-weight:700;padding:0 6px}
 <script>
 // Режим сравнения: страница открыта внутри compare.html как вариант А или Б.
 // Свои настройки у каждого варианта: ключи хранилища pack.* получают суффикс @A / @B.
+// демо для клиента: файл несёт макет внутри себя; всё хранится только в памяти, править нечего
+const DEMO=window.__DEMO||null;
+if(DEMO){document.documentElement.classList.add('demo');const mem=new Map(Object.entries(DEMO.ls||{}).map(([k,v])=>[k,String(v)]));const P=Storage.prototype;
+ P.getItem=function(k){return mem.has(k)?mem.get(k):null;};P.setItem=function(k,v){mem.set(String(k),String(v));};P.removeItem=function(k){mem.delete(k);};}
 const EMBED=(()=>{const v=new URLSearchParams(location.search).get('embed');return v==='A'||v==='B'?v:null;})();
 if(EMBED){document.documentElement.classList.add('embed');const P=Storage.prototype,nk=k=>/^pack\./.test(k)?k+'@'+EMBED:k;
  for(const m of ['getItem','removeItem'])P[m]=(f=>function(k){return f.call(this,nk(k));})(P[m]);
@@ -480,7 +491,7 @@ function pateArt(c,x,y,s){// ломтик хлеба с паштетом, зел
  leaf(120,-70,-.6,90);leaf(120,-70,.2,80);leaf(120,-70,-1.3,70);
  c.fillStyle='#2b1d16';[[-90,-20],[-30,30],[40,-30],[90,40],[-120,60]].forEach(p=>{c.beginPath();c.arc(p[0],p[1],9,0,7);c.fill();});
  c.restore();}
-const SIMG={};['front','side','back','film'].forEach(k=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{SIMG[k]=im;if(Object.keys(SIMG).length===4&&window.__repaintSample)window.__repaintSample();};im.src='pack-assets/'+k+'.jpg';});
+const SIMG={};['front','side','back','film'].forEach(k=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{SIMG[k]=im;if(Object.keys(SIMG).length===4&&window.__repaintSample)window.__repaintSample();};im.src=(DEMO&&DEMO.assets&&DEMO.assets[k])||('pack-assets/'+k+'.jpg');});
 const BAND='#eb193c';
 function sampleWrap(W,Hh){const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const c=cv.getContext('2d'),X=u=>u*W,Y=mm=>mm/66*Hh,top=Y(2.5),bot=Y(63.5),Hp=bot-top;
  c.fillStyle='#fff';c.fillRect(0,0,W,Hh);c.fillStyle=BAND;c.fillRect(0,top+.7*Hp,W,bot-top-.7*Hp);
@@ -767,7 +778,9 @@ document.getElementById('cFilm').oninput=e=>setLook({filmColor:e.target.value,fi
 document.getElementById('cCap').oninput=e=>setLook({capColor:e.target.value,cap:'color'});
 lookUI();
 // ---------- оформление с ИИ ----------
-const idb=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('pack3d',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));
+const b64Blob=d=>{const [h,b]=d.split(',');const bin=atob(b),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);return new Blob([u8],{type:(h.match(/data:([^;]+)/)||[])[1]||'image/jpeg'});};
+const idb=DEMO?(()=>{const m=new Map();if(DEMO.img){const st={};for(const k in DEMO.img)st[k]=/^data:/.test(DEMO.img[k])?b64Blob(DEMO.img[k]):DEMO.img[k];m.set('art:last',{key:'demo',store:st});}
+ return{async get(k){return m.get(k);},async set(k,v){m.set(k,v);}};})():(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('pack3d',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));
  return{async get(k){if(EMBED&&k==='art:last')k+='@'+EMBED;try{const db=await open();return await new Promise(res=>{const t=db.transaction('kv').objectStore('kv').get(k);t.onsuccess=()=>res(t.result);t.onerror=()=>res(undefined);});}catch{return undefined;}},
   async set(k,v){if(EMBED&&k==='art:last')k+='@'+EMBED;try{const db=await open();await new Promise(res=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>res();});}catch{}}};})();
 const $a=id=>document.getElementById(id);
@@ -1089,7 +1102,7 @@ window.__packState=()=>{const d=DIMS,cup=d.shape==='cup',o=cup?{shape:'cup',tD:d
  if(ART&&ART.on){const a={};for(const k in AF)if(ART[k])a[k]=ART[k];if((ART.edits||[]).length)a.edits=ART.edits;a.on=(ART.parts||[]).map(x=>({label:'wall',lid:'film',cap:'cap'})[x]).filter(Boolean);if(ART.q&&ART.q!=='medium')a.q=ART.q;o.art=a;}
  return o;};
 if(!EMBED&&location.search.length>1)setTimeout(()=>saveAll().catch(()=>{}),2500);
-window.__applyDims=applyDims;window.__setLook=setLook;window.__art={get ART(){return ART},AIMG:()=>AIMG,repaintArt};
+window.__applyDims=applyDims;window.__setLook=setLook;window.__art={get ART(){return ART},AIMG:()=>AIMG,repaintArt};window.__idb=idb;
 window.__ready=true;
 }
 }
@@ -1141,10 +1154,38 @@ addEventListener('traychange',syncTray);syncTray();
 (()=>{const panel=document.getElementById('panel'),nav=document.getElementById('tabs'),tech=document.getElementById('techCard'),calc=document.getElementById('calcCard');
  panel.append(calc);panel.append(tech);
  const T=[['dims','Размеры','dimsCard'],['look','Вид деталей','lookCard'],['art','Оформление ИИ','artCard'],['files','Свои файлы','filesCard'],['box','Короб и паллета','calcCard'],['tech','Для технолога','techCard'],['about','О макете','aboutCard']];
- const show=(id,remote)=>{if(!remote&&typeof toParent==='function')toParent({type:'tab',id});T.forEach(([k,,c])=>{const on=k===id,el=document.getElementById(c);el.hidden=!on;nav.querySelector(`[data-tab=${k}]`).setAttribute('aria-selected',String(on));});try{localStorage.setItem('pack.tab',id);}catch{}};
+ const show=(id,remote)=>{if(!remote&&typeof toParent==='function')toParent({type:'tab',id});T.forEach(([k,,c])=>{const on=k===id,el=document.getElementById(c);el.hidden=!on;const nb=nav.querySelector(`[data-tab=${k}]`);if(nb)nb.setAttribute('aria-selected',String(on));});try{localStorage.setItem('pack.tab',id);}catch{}};
  T.forEach(([k,l,c])=>{const b=document.createElement('button');b.type='button';b.textContent=l;b.dataset.tab=k;b.setAttribute('role','tab');b.setAttribute('aria-controls',c);document.getElementById(c).setAttribute('role','tabpanel');b.onclick=()=>show(k);nav.append(b);});
  window.__showTab=show;let first='dims';try{const v=localStorage.getItem('pack.tab');if(T.some(t=>t[0]===v))first=v;}catch{}
- if(new URLSearchParams(location.search).get('art'))first='art';show(first);})();
+ if(new URLSearchParams(location.search).get('art'))first='art';
+ if(DEMO){const keep=['tech','box','about'];T.forEach(([k])=>{if(!keep.includes(k))nav.querySelector(`[data-tab=${k}]`).remove();});first=keep.includes(first)?first:'tech';}
+ show(first);})();
+</script>
+<script>
+// «Демо для клиента»: эта же страница одним файлом — макет, картинки и расчёты внутри, редактирование выключено
+(()=>{const btn=document.getElementById('demoBtn');if(!btn)return;
+ if(DEMO){if(DEMO.title){document.getElementById('ttl').textContent=DEMO.title;document.title=DEMO.title+' — 3D-макет';}if(DEMO.sub){const p=document.getElementById('dimTxt');const hp=p&&p.closest('p');if(hp)hp.textContent='3D-концепт упаковки: '+DEMO.sub+'. Покрутите модель мышью или пальцем, двумя пальцами — приблизить или отдалить, двойное касание — обычный масштаб.';}}
+ if(DEMO||EMBED){btn.hidden=true;return;}
+ const toData=(blob,max=1800,q=.88)=>new Promise(async res=>{try{const b=await createImageBitmap(blob),k=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);
+   const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(b,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q));}catch{res(null);}});
+ const urlData=async u=>{try{const r=await fetch(u,{cache:'no-store'});return r.ok?await toData(await r.blob(),1600,.86):null;}catch{return null;}};
+ btn.onclick=async()=>{const old=btn.textContent;btn.disabled=true;btn.textContent='Собираю файл…';
+  try{await window.__saveAll();
+   let html=await (await fetch(location.pathname,{cache:'no-store'})).text();
+   const ls={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^pack\./.test(k)&&!/@[AB]$/.test(k)&&k!=='pack.autofit')ls[k]=localStorage.getItem(k);}
+   ls['pack.autofit']='0';ls['pack.tab']='tech';
+   const A0=window.__art.ART,d0=window.__packState(),dimT=d0.shape==='cup'?`стакан ⌀ ${d0.tD} мм, высота ${d0.h} мм`:`лоток ${d0.tL} × ${d0.tW} мм, высота ${d0.h} мм`;
+   const title=A0.on&&(A0.brand||A0.product)?[A0.brand,A0.product].filter(Boolean).join(' · '):(document.getElementById('ttl').textContent||'Упаковка');
+   const D={ls,v:1,made:new Date().toISOString(),title,sub:dimT};const st=(await window.__idb.get('art:last')||{}).store;
+   if(window.__art&&window.__art.ART.on&&st){D.img={};for(const k of ['wall','side','top','bottom'])if(st[k]){const d=await toData(st[k]);if(d)D.img[k]=d;}if(st.v)D.img.v=st.v;if(st.req)D.img.req=st.req;}
+   else{D.assets={};for(const k of ['front','side','back','film']){const d=await urlData('pack-assets/'+k+'.jpg');if(d)D.assets[k]=d;}}
+   const js=JSON.stringify(D).replace(/</g,'\\u003c');
+   html=html.replace('<meta charset="utf-8">','<meta charset="utf-8">\n<script>window.__DEMO='+js+'<\/script>');
+   const name=(A0.on?title+' '+dimT:title).replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ').trim().slice(0,60)||'Упаковка';
+   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=name+' — 3D-демо.html';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);
+   btn.textContent='Готово — файл скачан';}
+  catch(e){btn.textContent='Не получилось: '+e.message;}
+  finally{setTimeout(()=>{btn.textContent=old;btn.disabled=false;},3500);}};})();
 </script>
 <script>
 // голосовая правка прямо из 3D: запись → расшифровка → ассистент получает правку и текущий макет, отвечает и снова открывает 3D
