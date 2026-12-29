@@ -454,6 +454,8 @@ function build(d){
   if(d.panel==='in'){wall(cp,cI,CT,cI,CT-1.6,true,uw);cap(cp,cI,CT-1.6,true,uv);}
   else if(d.panel==='flat')cap(cp,cI,CT,true,uv);
   else{const dh=Math.min(6,Math.max(2,Math.min(d.tL,d.tW)*.04)),cD=outline(R({w:d.tL-2*rim-14,d:d.tW-2*rim-14},r0-rim-7));wall(cp,cI,CT,cD,CT+dh,false,uw);cap(cp,cD,CT+dh,true,uv);top=CT+dh;}
+  // нижняя сторона панели крышки: цвет основы крышки (угол текстуры — это юбка), рисунок насквозь не виден
+  {const yU=(d.panel==='in'?CT-1.6:CT)-.45,base=()=>[.002,.002];cap(cp,cI,yU,false,base);}
   CAP_TOP=top;CAP_W=cw;CAP_D=cd;}
  WRAP_W=H>PER?Math.round(4096*PER/H):4096;WRAP_H=Math.round(WRAP_W*H/PER);LID_H=Math.round(LID_W*d.tW/d.tL);
  window.__tray={dims:{...d},V:Vb,Vf,yF,fillPct:FILL.pct,cup,rim,rT,rB,H,FL,RIM_IN,IN_BOT,PER,CAP_TOP,lidType:(window.__tray||{}).lidType||'film'};
