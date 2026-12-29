@@ -1,8 +1,9 @@
 {
   "name": "assistant",
   "private": true,
-  "description": "ИИ-ассистент МУ: PWA и функция отправки почты",
+  "description": "ИИ-ассистент: PWA, отправка почты, уведомления, исследования",
   "dependencies": {
-    "nodemailer": "^6.9.16"
+    "nodemailer": "^6.9.16",
+    "marked": "^12.0.2"
   }
 }
