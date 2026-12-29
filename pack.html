@@ -638,7 +638,8 @@ const custom={label:null,lid:null,cap:null};
 function paint(kind){if(kind==='bottom'){const W=1024,Hh=Math.max(64,Math.round(1024*DIMS.bW/DIMS.bL));setTex('bottom',ART.on?artBottom(W,Hh):(()=>{const c=document.createElement('canvas');c.width=c.height=4;return c;})());return;}
  const big=kind==='label',W=big?WRAP_W:LID_W,Hh=big?WRAP_H:kind==='cap'?Math.round(LID_W*CAP_D/CAP_W):LID_H;
  if(custom[kind]){const c=document.createElement('canvas');c.width=W;c.height=Hh;c.getContext('2d').drawImage(custom[kind],0,0,W,Hh);setTex(kind,c);}
- else if(ART.on&&ART.parts.includes(kind))setTex(kind,artDraw(kind,W,Hh));
+ // своё оформление включено — образец «МИР упаковки» не подмешиваем ни на одну деталь; картинка крышки одна для плёнки и пластиковой крышки
+ else if(ART.on)setTex(kind,artDraw(kind,W,Hh));
  else setTex(kind,big?sampleWrap(W,Hh):sampleTop(W,Hh,kind==='cap'));}
 window.__repaintSample=()=>{paint('label');paint('lid');paint('cap');paint('bottom');dirty=true;};
 function sample(){custom.label=custom.lid=custom.cap=null;paint('label');paint('lid');paint('cap');paint('bottom');}
@@ -989,7 +990,7 @@ const topPrompt=(a,sz,round,ref,logo)=>`Дизайн ${round?'круглой ':'
 const bottomPrompt=(a,sz,round,logo)=>`Этикетка на дно той же упаковки, кадр ${sz} (ширина к высоте ${ratioTxt(sz)})${round?'; дно круглое — всё внутри вписанного круга':''}. ${REF}Спокойный фон. ${TXT(a,'bottom',logo)}Внизу оставь пустую светлую плашку под состав и штрихкод — без текста в ней. ${NOPK}`;
 const refitPrompt=(sz,round)=>`Перекомпонуй этот дизайн под новый формат кадра ${sz} (ширина к высоте ${ratioTxt(sz)})${round?', всё важное — внутри вписанного круга':''}: те же объекты, стиль, свет, цвета и техника; все надписи и логотип сохрани дословно, без изменений, горизонтально и целиком внутри кадра с отступом не меньше 10% от каждого края — ни одна буква не касается края; если кадр стал шире или выше — дорисуй фон по краям, ничего не растягивай и не сплющивай. ${NOPK}`;
 const retextPrompt=pairs=>`Измени на этом дизайне только надписи: ${pairs.join('; ')}. Тот же шрифт, размер, цвет и место; новые надписи по-русски точно как в кавычках, без опечаток, горизонтально и целиком внутри кадра с отступом не меньше 10% от краёв — если не помещается, уменьши шрифт. Всё остальное — картинку, композицию, цвета — оставь без изменений.`;
-function applyArtLook(){const ch={};if(ART.parts.includes('label'))ch.wall='print';if(ART.parts.includes('lid'))ch.film='print';if(ART.parts.includes('cap'))ch.cap='print';setLook(ch);}
+function applyArtLook(){const ch={};if(ART.parts.includes('label'))ch.wall='print';if(ART.parts.includes('lid')||ART.parts.includes('cap')){ch.film='print';ch.cap='print';}setLook(ch);}
 function activate(a){toParent({type:'artReady'});ART={...a,on:true};setTimeout(()=>{fixUI();fitCheck();},0);window.__artName=a.product||'';custom.label=custom.lid=custom.cap=null;try{localStorage.setItem('pack.art',JSON.stringify(ART));}catch{}applyArtLook();repaintArt();}
 // рисуем по поверхностям: сначала лицевая стенка, по ней как по образцу — боковые и крышка (один стиль, свои композиции)
 const money=c=>c==null||isNaN(c)?'стоимость смотрите в кабинете OpenAI':'$'+(c<0.005?'<0.01':c.toFixed(2));
