@@ -201,7 +201,7 @@ button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
    <label>Что нарисовать на плёнке и крышке (пусто — фирменный фон с брендом)<textarea id="aTop" rows="2" placeholder="вид сверху на тарелку с …"></textarea></label>
    <label>Надпись на плёнке и крышке<input id="aLid" type="text" placeholder="+30% объёма бесплатно"></label>
    <label>Стиль и цвета<input id="aStyle" type="text" placeholder="светлый, натуральный, зелёный и кремовый"></label>
-   <div class="ck"><span>Нанести на:</span><label><input type="checkbox" id="aOnWall" checked> стенки</label><label><input type="checkbox" id="aOnFilm" checked> плёнку</label><label><input type="checkbox" id="aOnCap" checked> крышку</label></div>
+   <div class="ck"><span>Нанести на:</span><label><input type="checkbox" id="aOnWall" checked> стенки</label><label><input type="checkbox" id="aOnFilm" checked> плёнку</label><label><input type="checkbox" id="aOnCap" checked> крышку</label><label><input type="checkbox" id="aOnBottom"> дно</label></div>
    <label>Качество картинок<select id="aQ"><option value="low">черновое — дешевле и быстрее</option><option value="medium" selected>среднее</option><option value="high">высокое — дороже и дольше</option></select></label>
   </div>
   <div class="row"><button id="aGo" class="pri">Нарисовать</button><button id="aText">Обновить только надписи</button><button id="aOff">Вернуть пример</button></div>
@@ -594,7 +594,7 @@ function style(p){const L0=LOOK;
  if(p.mat==='plastic')return{t:null,c:hex3(L0.tray),g:.22,s:80,a:1};
  if(p.mat==='fill')return{t:null,c:hex3(L0.fill),g:.25,s:60,a:1};
  if(p.mat==='inside')return{t:null,c:hex3(L0.tray).map(x=>x*.94),g:.08,s:50,a:1};
- if(p.mat==='bottom')return(L0.wall!=='none'&&ART.on&&ART.parts.includes('label')&&tex.bottom)?{t:tex.bottom,c:[1,1,1],g:.10,s:40,a:1}:{t:null,c:hex3(L0.tray),g:.22,s:80,a:1};
+ if(p.mat==='bottom')return(ART.on&&ART.parts.includes('bottom')&&tex.bottom)?{t:tex.bottom,c:[1,1,1],g:.10,s:40,a:1}:{t:null,c:hex3(L0.tray),g:.22,s:80,a:1};
  if(p.mat==='label')return L0.wall==='none'?{t:null,c:hex3(L0.tray),g:.22,s:80,a:1}:{t:tex.label,c:[1,1,1],g:.10,s:40,a:1};
  if(p.mat==='lid')return L0.film==='color'?{t:null,c:hex3(L0.filmColor),g:.12,s:40,a:1}:{t:tex.lid,c:[1,1,1],g:.05,s:30,a:1};
  if(p.mat==='cap')return L0.cap==='clear'?{t:null,c:[.86,.92,.96],g:.9,s:140,a:.32}:L0.cap==='color'?{t:null,c:hex3(L0.capColor),g:.35,s:90,a:1}:{t:tex.cap,c:[1,1,1],g:.3,s:90,a:1};
@@ -792,8 +792,8 @@ const artKey=s=>{let h=5381;for(const ch of s)h=((h<<5)+h+ch.charCodeAt(0))|0;re
 // картинки хранятся по описанию; каждая доработка — отдельная версия (исходник остаётся для сравнения и «Вернуть как было»)
 const TXT_F=['brand','product','sub','weight','lidText'];
 const keyOf=a=>artKey(JSON.stringify(['v2',a.wall,a.side||'',a.top,a.style,a.q,TXT_F.map(k=>a[k]||''),...(a.edits&&a.edits.length?[a.edits]:[])]));
-function readArt(){const a={...ART};for(const k in AF)a[k]=$a(AF[k]).value.trim();a.q=$a('aQ').value;a.parts=[['aOnWall','label'],['aOnFilm','lid'],['aOnCap','cap']].filter(x=>$a(x[0]).checked).map(x=>x[1]);return a;}
-function fillArt(a){for(const k in AF)$a(AF[k]).value=a[k]||'';$a('aQ').value=a.q||'medium';const P=a.parts||['label','lid','cap'];$a('aOnWall').checked=P.includes('label');$a('aOnFilm').checked=P.includes('lid');$a('aOnCap').checked=P.includes('cap');}
+function readArt(){const a={...ART};for(const k in AF)a[k]=$a(AF[k]).value.trim();a.q=$a('aQ').value;a.parts=[['aOnWall','label'],['aOnFilm','lid'],['aOnCap','cap'],['aOnBottom','bottom']].filter(x=>$a(x[0]).checked).map(x=>x[1]);return a;}
+function fillArt(a){setTimeout(()=>{$a('aOnBottom').checked=(a.parts||[]).includes('bottom');},0);for(const k in AF)$a(AF[k]).value=a[k]||'';$a('aQ').value=a.q||'medium';const P=a.parts||['label','lid','cap'];$a('aOnWall').checked=P.includes('label');$a('aOnFilm').checked=P.includes('lid');$a('aOnCap').checked=P.includes('cap');}
 const aSt=(t,bad)=>{$a('aSt').innerHTML=bad?'<span style="color:var(--acc)">'+t+'</span>':t;};
 // бренд: логотип и цвет на устройстве
 const bKey=n=>'brand:'+String(n||'').trim().toLowerCase();
@@ -998,10 +998,10 @@ function activate(a){toParent({type:'artReady'});ART={...a,on:true};setTimeout((
 const money=c=>c==null||isNaN(c)?'стоимость смотрите в кабинете OpenAI':'$'+(c<0.005?'<0.01':c.toFixed(2));
 async function logoBlob(a){try{const b=await idb.get(bKey(a.brand||''));return b&&b.logo?b.logo:null;}catch{return null;}}
 async function runArt(a,key){
- const want={wall:a.parts.includes('label'),top:a.parts.includes('lid')||a.parts.includes('cap')};want.bottom=want.wall;
- if(!want.wall&&!want.top){aSt('Отметьте, куда наносить',true);return;}
- const S0=surf(),sz={wall:reqSize(S0.wall),side:reqSize(S0.side),top:reqSize(S0.top),bottom:reqSize(S0.bottom)},logo=await logoBlob(a),n=(want.wall?3:0)+(want.top?1:0);
- const what=[want.wall&&'лицевая, боковые, дно',want.top&&'крышка'].filter(Boolean).join(', ');
+ const want={wall:a.parts.includes('label'),top:a.parts.includes('lid')||a.parts.includes('cap'),bottom:a.parts.includes('bottom')};
+ if(!want.wall&&!want.top&&!want.bottom){aSt('Отметьте, куда наносить',true);return;}
+ const S0=surf(),sz={wall:reqSize(S0.wall),side:reqSize(S0.side),top:reqSize(S0.top),bottom:reqSize(S0.bottom)},logo=await logoBlob(a),n=(want.wall?2:0)+(want.top?1:0)+(want.bottom?1:0);
+ const what=[want.wall&&'лицевая и боковые',want.top&&'крышка',want.bottom&&'дно'].filter(Boolean).join(', ');
  $a('aGo').disabled=true;const t0=Date.now();let step='';const tick=setInterval(()=>aSt(`Рисую ${n} ${n<5?'картинки':'картинок'} (${what})${step} … ${Math.round((Date.now()-t0)/1000)} с`),1000);
  try{const store={v:2,req:{}},res=[],fail=[];
   if(want.wall){step=': лицевая сторона';const r=logo?await editImage(null,wallPrompt(a,sz.wall,true),a.q,sz.wall,true,[logo]):await genImage(wallPrompt(a,sz.wall,false),a.q,sz.wall);store.wall=r.blob;store.req.wall=sz.wall;res.push(r);}
@@ -1030,7 +1030,7 @@ async function retext(a,old,key){const c=(await idb.get(keyOf(old)))||(await idb
  finally{clearInterval(tick);$a('aGo').disabled=false;}}
 // подгонка под новые размеры: какие картинки не подходят под нынешние пропорции поверхностей
 function misfit(){if(!ART||!ART.on)return[];const S0=surf(),o=[];
- if(ART.parts.includes('label')&&AIMG.wall){if(!sideOK('wall',S0.wall))o.push('wall');if(AIMG.side&&!sideOK('side',S0.side))o.push('side');if(AIMG.bottom&&!sideOK('bottom',S0.bottom))o.push('bottom');}
+ if(ART.parts.includes('label')&&AIMG.wall){if(!sideOK('wall',S0.wall))o.push('wall');if(AIMG.side&&!sideOK('side',S0.side))o.push('side');if(AIMG.bottom&&ART.parts.includes('bottom')&&!sideOK('bottom',S0.bottom))o.push('bottom');}
  if((ART.parts.includes('lid')||ART.parts.includes('cap'))&&AIMG.top&&!sideOK('top',S0.top))o.push('top');return o;}
 const FITN={wall:'лицевая стенка',side:'боковые стенки',top:'крышка',bottom:'дно'};
 let fitBusy=false,fitArm=false;
@@ -1078,7 +1078,7 @@ $a('aUndo').onclick=undoFix;
 // старт: из ссылки ассистента или прошлое оформление
 (async()=>{const q=new URLSearchParams(location.search).get('art');let a=null;
  let fix=null;
- if(q){try{const j=JSON.parse(q);a={on:true,q:j.q||'medium',parts:Array.isArray(j.on)&&j.on.length?j.on.map(x=>({wall:'label',film:'lid',cap:'cap'})[x]).filter(Boolean):['label','lid','cap']};for(const k in AF)a[k]=j[k]||'';
+ if(q){try{const j=JSON.parse(q);a={on:true,q:j.q||'medium',parts:Array.isArray(j.on)&&j.on.length?j.on.map(x=>({wall:'label',film:'lid',cap:'cap',bottom:'bottom'})[x]).filter(Boolean):['label','lid','cap']};for(const k in AF)a[k]=j[k]||'';
   a.edits=Array.isArray(j.edits)?j.edits.map(String).slice(-12):[];if(j.fix)fix={on:['top','side','bottom'].includes(j.fixOn)?j.fixOn:'wall',text:String(j.fix).slice(0,500)};}catch{}}
  // в ссылке нет доработок, а на этом устройстве у того же дизайна они есть — показываем последнюю версию
  if(a&&!a.edits.length){let st=null;try{st=JSON.parse(localStorage.getItem('pack.art')||'null');}catch{}
@@ -1102,7 +1102,7 @@ window.__saveAll=saveAll;
 // макет на экране в формате блока pack — его получает ассистент при голосовой правке
 window.__packState=()=>{const d=DIMS,cup=d.shape==='cup',o=cup?{shape:'cup',tD:d.tL,bD:d.bL,h:d.h}:{tL:d.tL,tW:d.tW,bL:d.bL,bW:d.bW,h:d.h};
  if(!cup&&d.rT!=null&&d.rB!=null){o.rT=d.rT;o.rB=d.rB;}for(const k of ['rim','capH','skirt','panel'])if(d[k]!=null)o[k]=d[k];o.lid=lidType;o.look=LOOK;if(FILL.pct)o.fill=FILL.pct;
- if(ART&&ART.on){const a={};for(const k in AF)if(ART[k])a[k]=ART[k];if((ART.edits||[]).length)a.edits=ART.edits;a.on=(ART.parts||[]).map(x=>({label:'wall',lid:'film',cap:'cap'})[x]).filter(Boolean);if(ART.q&&ART.q!=='medium')a.q=ART.q;o.art=a;}
+ if(ART&&ART.on){const a={};for(const k in AF)if(ART[k])a[k]=ART[k];if((ART.edits||[]).length)a.edits=ART.edits;a.on=(ART.parts||[]).map(x=>({label:'wall',lid:'film',cap:'cap',bottom:'bottom'})[x]).filter(Boolean);if(ART.q&&ART.q!=='medium')a.q=ART.q;o.art=a;}
  return o;};
 if(!EMBED&&location.search.length>1)setTimeout(()=>saveAll().catch(()=>{}),2500);
 window.__applyDims=applyDims;window.__setLook=setLook;window.__art={get ART(){return ART},AIMG:()=>AIMG,repaintArt};window.__idb=idb;
