@@ -799,6 +799,10 @@ function palette(){let bg=[246,240,228],acc=[35,70,58];
  if(BRAND.color){const h=BRAND.color;acc=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));}
  const ink=lum(bg)>.55?'#22201c':'#ffffff',onAcc=lum(acc)>.6?'#22201c':'#ffffff';return{bg:toHex(bg),acc:toHex(acc),ink,onAcc};}
 function fitFont(c,text,maxW,size,weight,fam){let s=size;c.font=`${weight} ${s}px ${fam}`;while(s>6&&c.measureText(text).width>maxW){s*=.92;c.font=`${weight} ${s}px ${fam}`;}return s;}
+// картинку ИИ никогда не режем: если пропорция другая — вписываем целиком, поля — размытым продолжением той же картинки
+function fitDraw(c,img,x,y,w,h,fade){const A=img.width/img.height,Bq=w/h;if(Math.abs(Math.log(A/Bq))<0.03)return cover(c,img,x,y,w,h,fade);
+ c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.filter='blur('+Math.max(4,Math.round(Math.min(w,h)*.05))+'px)';cover(c,img,x,y,w,h,0);c.filter='none';
+ c.globalAlpha=.18;c.fillStyle='#fff';c.fillRect(x,y,w,h);c.globalAlpha=1;const k=Math.min(w/img.width,h/img.height),dw=img.width*k,dh=img.height*k;c.drawImage(img,x+(w-dw)/2,y+(h-dh)/2,dw,dh);c.restore();}
 function cover(c,img,x,y,w,h,fade){const o=document.createElement('canvas');o.width=Math.max(1,Math.round(w));o.height=Math.max(1,Math.round(h));const g=o.getContext('2d');
  const k=Math.max(w/img.width,h/img.height),iw=img.width*k,ih=img.height*k;g.drawImage(img,(w-iw)/2,(h-ih)/2,iw,ih);
  if(fade){g.globalCompositeOperation='destination-in';const gr=g.createLinearGradient(0,0,w,0);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(fade,'#000');gr.addColorStop(1-fade,'#000');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);}
@@ -813,9 +817,9 @@ const plateOf=P=>{const h=P.bg.replace('#','');return 'rgba('+[0,2,4].map(i=>par
 // новое оформление: надписи и логотип нарисованы ИИ внутри картинки каждой стороны; зад повторяет лицо, углы — фоном
 function artWrap2(W,Hh){const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const c=cv.getContext('2d'),P=palette(),X=u=>u*W,Y=mm=>mm/66*Hh,top=Y(2.5),bot=Y(63.5);
  c.fillStyle='#fff';c.fillRect(0,0,W,Hh);c.fillStyle=P.bg;c.fillRect(0,top,W,bot-top);
- const fr=PANEL.front,fx=X(fr[0]),fw=X(fr[1])-fx;if(AIMG.wall)cover(c,AIMG.wall,fx,top,fw,bot-top,.02);
- if(AIMG.side)for(const sd of [PANEL.left,PANEL.right]){const sx=X(sd[0]);cover(c,AIMG.side,sx,top,X(sd[1])-sx,bot-top,.02);}
- if(AIMG.wall){const bx=X(PANEL.back2[0]),bw=W-bx+X(PANEL.back1[1]);cover(c,AIMG.wall,bx,top,bw,bot-top,.02);cover(c,AIMG.wall,bx-W,top,bw,bot-top,.02);}
+ const fr=PANEL.front,fx=X(fr[0]),fw=X(fr[1])-fx;if(AIMG.wall)fitDraw(c,AIMG.wall,fx,top,fw,bot-top,.02);
+ if(AIMG.side)for(const sd of [PANEL.left,PANEL.right]){const sx=X(sd[0]);fitDraw(c,AIMG.side,sx,top,X(sd[1])-sx,bot-top,.02);}
+ if(AIMG.wall){const bx=X(PANEL.back2[0]),bw=W-bx+X(PANEL.back1[1]);fitDraw(c,AIMG.wall,bx,top,bw,bot-top,.02);fitDraw(c,AIMG.wall,bx-W,top,bw,bot-top,.02);}
  return cv;}
 function artWrap(W,Hh){if(AIMG.v===2)return artWrap2(W,Hh);const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const c=cv.getContext('2d'),P=palette(),X=u=>u*W,Y=mm=>mm/66*Hh;
  const top=Y(2.5),bot=Y(63.5),band=Y(47);
@@ -842,7 +846,7 @@ function artTop(W,Hh,isCap){const cv=document.createElement('canvas');cv.width=W
  c.fillStyle=P.bg;c.fillRect(0,0,W,Hh);
  if(AIMG.v===2){const ins=(isCap?DIMS.rim+2.5:DIMS.rim)*mm,pr=cupS?Math.min(W,Hh)/2-ins:Math.max(mm*2,(RIM_OUT.r-DIMS.rim)*mm);
   if(AIMG.top){c.save();c.beginPath();if(cupS)c.arc(W/2,Hh/2,pr,0,Math.PI*2);else c.roundRect(ins,ins,W-ins*2,Hh-ins*2,pr);c.clip();
-   if(cupS)cover(c,AIMG.top,W/2-pr,Hh/2-pr,pr*2,pr*2,0);else cover(c,AIMG.top,ins,ins,W-ins*2,Hh-ins*2,0);c.restore();}
+   if(cupS)fitDraw(c,AIMG.top,W/2-pr,Hh/2-pr,pr*2,pr*2,0);else fitDraw(c,AIMG.top,ins,ins,W-ins*2,Hh-ins*2,0);c.restore();}
   return cv;}
  // панель внутри бортика: у плёнки — по внутреннему краю бортика, у пластиковой крышки — её верхняя панель; юбка и бортик — фоном
  const ins=(isCap?DIMS.rim+2.5:DIMS.rim)*mm,pr=cupS?Math.min(W,Hh)/2-ins:Math.max(mm*2,(RIM_OUT.r-DIMS.rim)*mm);
@@ -860,7 +864,7 @@ function artTop(W,Hh,isCap){const cv=document.createElement('canvas');cv.width=W
 // этикетка на дне: бренд, название, вес, состав и штрихкод — всё читается целиком
 function artBottom(W,Hh){const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const c=cv.getContext('2d'),P=palette(),u=Math.min(W,Hh),cup=DIMS.shape==='cup';
  if(AIMG.v===2){c.fillStyle=P.bg;c.fillRect(0,0,W,Hh);if(AIMG.bottom){c.save();c.beginPath();if(cup)c.arc(W/2,Hh/2,u/2,0,Math.PI*2);else c.rect(0,0,W,Hh);c.clip();
-   if(cup)cover(c,AIMG.bottom,W/2-u/2,Hh/2-u/2,u,u,0);else cover(c,AIMG.bottom,0,0,W,Hh,0);c.restore();}return cv;}
+   if(cup)fitDraw(c,AIMG.bottom,W/2-u/2,Hh/2-u/2,u,u,0);else fitDraw(c,AIMG.bottom,0,0,W,Hh,0);c.restore();}return cv;}
  c.fillStyle='#fff';c.fillRect(0,0,W,Hh);const ins=u*.1;c.fillStyle=P.bg;c.beginPath();if(cup)c.arc(W/2,Hh/2,u/2-ins,0,Math.PI*2);else c.roundRect(ins,ins,W-ins*2,Hh-ins*2,u*.08);c.fill();
  c.strokeStyle=P.acc;c.lineWidth=u*.012;c.stroke();const inner=(cup?u*.62:W-ins*3);
  brandMark(c,W/2,Hh*.3,u*.16,inner*.8,P.ink);
@@ -880,10 +884,24 @@ function surf(){const d=DIMS,cup=d.shape==='cup',band=61/66*H,pw=k=>(PANEL[k][1]
 const clampA=a=>Math.max(1/3,Math.min(3,a));
 function sizeFor(wh){const A=clampA(wh[0]/wh[1]),px=1536*1024;let w=Math.sqrt(px*A),h=w/A;const r16=v=>Math.max(16,Math.round(v/16)*16);w=r16(w);h=r16(h);
  if(w*h<655360){const k=Math.sqrt(655360/(w*h));w=r16(w*k+8);h=r16(h*k+8);}return w+'x'+h;}
+// если модель не держит произвольный размер — заказываем ближайший стандартный кадр нужной ориентации
+const stdMode=()=>{try{return localStorage.getItem('pack.std')==='1';}catch{return false;}};
+const reqSize=wh=>{if(!stdMode())return sizeFor(wh);const A=wh[0]/wh[1];return A>1.2?'1536x1024':A<.83?'1024x1536':'1024x1024';};
 const ratioTxt=sz=>{const[w,h]=sz.split('x').map(Number),a=w/h;return a>=1?String(+a.toFixed(1)).replace('.',',')+' : 1':'1 : '+String(+(1/a).toFixed(1)).replace('.',',');};
 const fitOK=(img,wh)=>Math.abs(Math.log((img.width/img.height)/clampA(wh[0]/wh[1])))<Math.log(1.15);
-async function loadImgs(c){c=c||{};const b=x=>x?createImageBitmap(x):null;return{wall:await b(c.wall),side:await b(c.side),top:await b(c.top),bottom:await b(c.bottom),v:c.v||1};}
-async function genImage(prompt,q,size){let S={};try{S=JSON.parse(localStorage.getItem('mua.settings')||'{}');}catch{}
+async function loadImgs(c){c=c||{};const b=x=>x?createImageBitmap(x):null;return{wall:await b(c.wall),side:await b(c.side),top:await b(c.top),bottom:await b(c.bottom),v:c.v||1,req:c.req||null};}
+const aspOf=sz=>{const[w,h]=String(sz).split('x').map(Number);return w/h;};
+// подходит ли сторона к нынешним пропорциям: сверяем с тем форматом, который заказывали (модель могла вернуть другой — заказ того же формата ничего не исправит)
+const sideOK=(k,wh)=>{const r=AIMG.req&&AIMG.req[k];return r?Math.abs(Math.log(aspOf(r)/aspOf(reqSize(wh))))<Math.log(1.15):fitOK(AIMG[k],wh);};
+// что вернула модель против заказанного — для строки статуса
+function sizeNote(sz){const o=[];let off=0;for(const k of ['wall','side','top','bottom']){const im=AIMG[k];if(!im||!sz[k])continue;const[w,h]=sz[k].split('x').map(Number);
+ if(Math.abs(Math.log((im.width/im.height)/(w/h)))>0.03){o.push(`${FITN[k]}: ${im.width}×${im.height} вместо ${w}×${h}`);off++;}}
+ if(off&&!stdMode()){try{localStorage.setItem('pack.std','1');}catch{}}
+ return o.length?' · модель вернула другой формат ('+o.join('; ')+') — картинка вписана целиком, без обрезки'+(stdMode()?'; дальше заказываю стандартные кадры нужной ориентации':''):'';}
+const badSize=e=>/size|dimension|resolution|размер/i.test(e.message||'')&&/(400)/.test(e.message||'');
+const STD=sz=>{const A=aspOf(sz);return A>1.2?'1536x1024':A<.83?'1024x1536':'1024x1024';};
+async function genImage(prompt,q,size){try{return await genImage0(prompt,q,size);}catch(e){if(size&&badSize(e)&&STD(size)!==size){try{localStorage.setItem('pack.std','1');}catch{}return genImage0(prompt,q,STD(size));}throw e;}}
+async function genImage0(prompt,q,size){let S={};try{S=JSON.parse(localStorage.getItem('mua.settings')||'{}');}catch{}
  if(!S.kO)throw Error('нет ключа OpenAI. Откройте «Упаковка 3D» из ассистента, где ключ вписан в настройках');
  const model=S.mI||'gpt-image-2.5-flare',ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),240000);
  try{const r=await fetch('https://api.openai.com/v1/images/generations',{method:'POST',signal:ctl.signal,headers:{Authorization:'Bearer '+S.kO,'content-type':'application/json'},body:JSON.stringify({model,prompt,size:size||'1536x1024',quality:q,n:1})});
@@ -897,11 +915,12 @@ async function genImage(prompt,q,size){let S={};try{S=JSON.parse(localStorage.ge
  catch(e){if(e.name==='AbortError')throw Error('OpenAI не ответил за 4 минуты');if(e instanceof TypeError)throw Error('нет связи с OpenAI');throw e;}
  finally{clearTimeout(tm);}}
 async function toJpeg(blob){const b=await createImageBitmap(blob),c=document.createElement('canvas');c.width=b.width;c.height=b.height;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(b,0,0);return c.toDataURL('image/jpeg',.92);}
-async function editImage(blob,instr,q,size,full,refs){let S={};try{S=JSON.parse(localStorage.getItem('mua.settings')||'{}');}catch{}
+async function editImage(blob,instr,q,size,full,refs){try{return await editImage0(blob,instr,q,size,full,refs);}catch(e){if(size&&badSize(e)&&STD(size)!==size){try{localStorage.setItem('pack.std','1');}catch{}return editImage0(blob,instr,q,STD(size),full,refs);}throw e;}}
+async function editImage0(blob,instr,q,size,full,refs){let S={};try{S=JSON.parse(localStorage.getItem('mua.settings')||'{}');}catch{}
  if(!S.kO)throw Error('нет ключа OpenAI. Откройте «Упаковка 3D» из ассистента, где ключ вписан в настройках');
  const model=S.mI||'gpt-image-2.5-flare',ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),240000);
- const prompt=full?instr:`Измени этот дизайн: ${instr}. Всё остальное оставь как есть: композицию, ракурс, стиль, свет, цвета, остальные объекты, все надписи и логотип — дословно и на прежних местах.`;
- if(!size){const bm=await createImageBitmap(blob);size=sizeFor([bm.width,bm.height]);}
+ const prompt=full?instr:`Измени этот дизайн: ${instr}. Всё остальное оставь как есть: композицию, ракурс, стиль, свет, цвета, остальные объекты, все надписи и логотип — дословно, на прежних местах и целиком внутри кадра.`;
+ if(!size){const bm=await createImageBitmap(blob);size=reqSize([bm.width,bm.height]);}
  const imgs=[];for(const x of [blob,...(refs||[])])if(x)imgs.push({image_url:await toJpeg(x)});
  try{const r=await fetch('https://api.openai.com/v1/images/edits',{method:'POST',signal:ctl.signal,headers:{Authorization:'Bearer '+S.kO,'content-type':'application/json'},body:JSON.stringify({model,prompt,images:imgs,size,quality:q||'medium',n:1})});
   const t=await r.text();let j={};try{j=JSON.parse(t);}catch{}
@@ -933,24 +952,30 @@ function fixUI(){const on=!!(ART&&ART.on&&(AIMG.wall||AIMG.side||AIMG.top||AIMG.
  const E=ART.edits||[];$a('aUndo').hidden=!E.length;$a('aEdits').textContent=E.length?'Доработки: '+E.join(' → '):'';}
 // надписи и логотип рисует ИИ — внутри картинки каждой стороны, целиком и без ошибок
 const q_=t=>'«'+String(t).trim()+'»';
+// надпись или объект можно выпустить за край, только если человек прямо сказал об этом в описании
+const BLEED=/за\s*кра|обрез|вылет|выход\S*\s+за|в\s*край|вплотную|до\s+края|по\s+краю|за\s+рамк|кропн/i;
+const bleedOK=a=>BLEED.test([a.wall,a.side,a.top].join(' '));
+const SAFE=a=>bleedOK(a)?'Где надписи и объекты касаются края или выходят за него — делай ровно так, как сказано в описании; всё остальное целиком внутри кадра. ':
+ 'Безопасная зона: все надписи, логотип и главный объект — внутри кадра с отступом не меньше 10% ширины слева и справа и не меньше 10% высоты сверху и снизу. Ни одна буква, росчерк, завиток, хвост буквы или тень надписи не касается края и не выходит за него, даже если кажется, что так красивее. Если надпись не помещается — уменьши шрифт или перенеси на две строки, но не обрезай. Главный объект тоже целиком, без обрезки краем. ';
+const HORIZ='Текст горизонтальный, читается слева направо без поворота кадра; композицию не поворачивай. ';
 function TXT(a,side,logo){const L=[];
  if(logo)L.push('логотип бренда — точно как на приложенном изображении логотипа, без изменений');else if(a.brand)L.push('бренд '+q_(a.brand)+' — крупно');
  if(a.product)L.push('название '+q_(a.product));
  if(side==='front'){if(a.sub)L.push('подпись '+q_(a.sub));if(a.weight)L.push('вес '+q_(a.weight));}
  if(side==='top'&&a.lidText)L.push('надпись '+q_(a.lidText));
  if(side==='bottom'&&a.weight)L.push('вес '+q_(a.weight));
- if(!L.length)return 'Никакого текста, букв и цифр. ';
- return 'На этой стороне должны быть надписи: '+L.join('; ')+'. Напиши их по-русски точно так, как в кавычках, без опечаток, без кавычек и без других слов. Все надписи и логотип целиком внутри кадра, с отступом не меньше 8% от каждого края, ничего не срезано краями; бренд читается сам по себе, без соседних сторон. ';}
+ if(!L.length)return 'Никакого текста, букв и цифр. '+SAFE(a);
+ return 'На этой стороне должны быть надписи: '+L.join('; ')+'. Напиши их по-русски точно так, как в кавычках, без опечаток, без кавычек и без других слов. '+HORIZ+SAFE(a)+'Бренд читается сам по себе, без соседних сторон. ';}
 const COLR=()=>BRAND.color?'Фирменный цвет '+BRAND.color+'. ':'';
 const NOPK='Это плоская печатная этикетка, а не фото упаковки: никакой тары, рамок, мокапов и водяных знаков.';
 const STY=a=>a.style?'Стиль и цвета: '+a.style+'. ':'';
 const REF='В той же технике, стиле, шрифтах, свете и палитре, что на приложенном образце (это лицевая сторона), — не копия и не продолжение образца, а самостоятельная композиция для этой стороны. ';
-const wallPrompt=(a,sz,logo)=>`Дизайн лицевой стенки пищевой упаковки, кадр ${sz} (ширина к высоте ${ratioTxt(sz)}): ${a.wall||'фирменный дизайн с крупной типографикой'}. ${STY(a)}${COLR()}Композиция ровно под этот кадр: края кадра — рёбра упаковки, главный объект и надписи целиком внутри. ${TXT(a,'front',logo)}Аппетитно, высокая детализация. ${NOPK}`;
+const wallPrompt=(a,sz,logo)=>`Дизайн лицевой стенки пищевой упаковки, кадр ${sz} (ширина к высоте ${ratioTxt(sz)}): ${a.wall||'фирменный дизайн с крупной типографикой'}. ${STY(a)}${COLR()}Композиция ровно под этот кадр: края кадра — рёбра упаковки. ${TXT(a,'front',logo)}Аппетитно, высокая детализация. ${NOPK}`;
 const sidePrompt=(a,sz,logo)=>`Дизайн боковой стенки той же упаковки, кадр ${sz} (ширина к высоте ${ratioTxt(sz)}). ${REF}${a.side?a.side:'Крупные детали и ингредиенты из темы лицевой стороны, проще и спокойнее'}. ${TXT(a,'side',logo)}${NOPK}`;
 const topPrompt=(a,sz,round,ref,logo)=>`Дизайн ${round?'круглой ':''}крышки той же упаковки, вид строго сверху, кадр ${sz} (ширина к высоте ${ratioTxt(sz)})${round?'; всё важное — внутри вписанного круга, углы кадра будут срезаны':''}: ${a.top||'фирменный фон в стиле лицевой стороны'}. ${ref?REF:STY(a)+COLR()}По краю идёт бортик — края кадра спокойные. ${TXT(a,'top',logo)}${NOPK}`;
 const bottomPrompt=(a,sz,round,logo)=>`Этикетка на дно той же упаковки, кадр ${sz} (ширина к высоте ${ratioTxt(sz)})${round?'; дно круглое — всё внутри вписанного круга':''}. ${REF}Спокойный фон. ${TXT(a,'bottom',logo)}Внизу оставь пустую светлую плашку под состав и штрихкод — без текста в ней. ${NOPK}`;
-const refitPrompt=(sz,round)=>`Перекомпонуй этот дизайн под новый формат кадра ${sz} (ширина к высоте ${ratioTxt(sz)})${round?', всё важное — внутри вписанного круга':''}: те же объекты, стиль, свет, цвета и техника; все надписи и логотип сохрани дословно, без изменений, и целиком внутри кадра с отступом от краёв; если кадр стал шире или выше — дорисуй фон по краям, ничего не растягивай и не сплющивай. ${NOPK}`;
-const retextPrompt=pairs=>`Измени на этом дизайне только надписи: ${pairs.join('; ')}. Тот же шрифт, размер, цвет и место; новые надписи по-русски точно как в кавычках, без опечаток, целиком внутри кадра. Всё остальное — картинку, композицию, цвета — оставь без изменений.`;
+const refitPrompt=(sz,round)=>`Перекомпонуй этот дизайн под новый формат кадра ${sz} (ширина к высоте ${ratioTxt(sz)})${round?', всё важное — внутри вписанного круга':''}: те же объекты, стиль, свет, цвета и техника; все надписи и логотип сохрани дословно, без изменений, горизонтально и целиком внутри кадра с отступом не меньше 10% от каждого края — ни одна буква не касается края; если кадр стал шире или выше — дорисуй фон по краям, ничего не растягивай и не сплющивай. ${NOPK}`;
+const retextPrompt=pairs=>`Измени на этом дизайне только надписи: ${pairs.join('; ')}. Тот же шрифт, размер, цвет и место; новые надписи по-русски точно как в кавычках, без опечаток, горизонтально и целиком внутри кадра с отступом не меньше 10% от краёв — если не помещается, уменьши шрифт. Всё остальное — картинку, композицию, цвета — оставь без изменений.`;
 function applyArtLook(){const ch={};if(ART.parts.includes('label'))ch.wall='print';if(ART.parts.includes('lid'))ch.film='print';if(ART.parts.includes('cap'))ch.cap='print';setLook(ch);}
 function activate(a){toParent({type:'artReady'});ART={...a,on:true};setTimeout(()=>{fixUI();fitCheck();},0);window.__artName=a.product||'';custom.label=custom.lid=custom.cap=null;try{localStorage.setItem('pack.art',JSON.stringify(ART));}catch{}applyArtLook();repaintArt();}
 // рисуем по поверхностям: сначала лицевая стенка, по ней как по образцу — боковые и крышка (один стиль, свои композиции)
@@ -959,20 +984,20 @@ async function logoBlob(a){try{const b=await idb.get(bKey(a.brand||''));return b
 async function runArt(a,key){
  const want={wall:a.parts.includes('label'),top:a.parts.includes('lid')||a.parts.includes('cap')};want.bottom=want.wall;
  if(!want.wall&&!want.top){aSt('Отметьте, куда наносить',true);return;}
- const S0=surf(),sz={wall:sizeFor(S0.wall),side:sizeFor(S0.side),top:sizeFor(S0.top),bottom:sizeFor(S0.bottom)},logo=await logoBlob(a),n=(want.wall?3:0)+(want.top?1:0);
+ const S0=surf(),sz={wall:reqSize(S0.wall),side:reqSize(S0.side),top:reqSize(S0.top),bottom:reqSize(S0.bottom)},logo=await logoBlob(a),n=(want.wall?3:0)+(want.top?1:0);
  const what=[want.wall&&'лицевая, боковые, дно',want.top&&'крышка'].filter(Boolean).join(', ');
  $a('aGo').disabled=true;const t0=Date.now();let step='';const tick=setInterval(()=>aSt(`Рисую ${n} ${n<5?'картинки':'картинок'} (${what})${step} … ${Math.round((Date.now()-t0)/1000)} с`),1000);
- try{const store={v:2},res=[],fail=[];
-  if(want.wall){step=': лицевая сторона';const r=logo?await editImage(null,wallPrompt(a,sz.wall,true),a.q,sz.wall,true,[logo]):await genImage(wallPrompt(a,sz.wall,false),a.q,sz.wall);store.wall=r.blob;res.push(r);}
+ try{const store={v:2,req:{}},res=[],fail=[];
+  if(want.wall){step=': лицевая сторона';const r=logo?await editImage(null,wallPrompt(a,sz.wall,true),a.q,sz.wall,true,[logo]):await genImage(wallPrompt(a,sz.wall,false),a.q,sz.wall);store.wall=r.blob;store.req.wall=sz.wall;res.push(r);}
   step=want.wall?': остальные стороны по образцу лицевой':'';const ref=[store.wall,logo].filter(Boolean),jobs=[];
-  const go=(name,p,size)=>(ref.length?editImage(null,p,a.q,size,true,ref):genImage(p,a.q,size)).then(r=>{store[name]=r.blob;res.push(r);},e=>fail.push(FITN[name]+': '+e.message));
+  const go=(name,p,size)=>(ref.length?editImage(null,p,a.q,size,true,ref):genImage(p,a.q,size)).then(r=>{store[name]=r.blob;store.req[name]=size;res.push(r);},e=>fail.push(FITN[name]+': '+e.message));
   if(want.wall)jobs.push(go('side',sidePrompt(a,sz.side,!!logo),sz.side));
   if(want.top)jobs.push(go('top',topPrompt(a,sz.top,S0.round,!!store.wall,!!logo),sz.top));
   if(want.bottom)jobs.push(go('bottom',bottomPrompt(a,sz.bottom,S0.round,!!logo),sz.bottom));
   await Promise.all(jobs);
   AIMG=await loadImgs(store);await idb.set(key,store);await idb.set('art:last',{key,store});activate({...a,edits:[]});
   const cost=res.reduce((t,r)=>r.cost==null?NaN:t+r.cost,0);
-  aSt(`Готово: ${res.length} ${res.length<5?'картинки':'картинок'}, каждая под свою сторону, надписи нарисованы ИИ · ${res[0].model} · ${money(cost)} · ${Math.round((Date.now()-t0)/1000)} с`+(fail.length?' · не получилось — '+fail.join('; '):''),!!fail.length);}
+  aSt(`Готово: ${res.length} ${res.length<5?'картинки':'картинок'}, каждая под свою сторону, надписи нарисованы ИИ · ${res[0].model} · ${money(cost)} · ${Math.round((Date.now()-t0)/1000)} с`+sizeNote(sz)+(fail.length?' · не получилось — '+fail.join('; '):''),!!fail.length);}
  catch(e){aSt('Не получилось: '+e.message,true);}
  finally{clearInterval(tick);$a('aGo').disabled=false;toParent({type:'artReady'});}}
 // поменяли только надписи — ИИ меняет текст на готовых картинках, дизайн остаётся
@@ -989,18 +1014,19 @@ async function retext(a,old,key){const c=(await idb.get(keyOf(old)))||(await idb
  finally{clearInterval(tick);$a('aGo').disabled=false;}}
 // подгонка под новые размеры: какие картинки не подходят под нынешние пропорции поверхностей
 function misfit(){if(!ART||!ART.on)return[];const S0=surf(),o=[];
- if(ART.parts.includes('label')&&AIMG.wall){if(!fitOK(AIMG.wall,S0.wall))o.push('wall');if(AIMG.side&&!fitOK(AIMG.side,S0.side))o.push('side');if(AIMG.bottom&&!fitOK(AIMG.bottom,S0.bottom))o.push('bottom');}
- if((ART.parts.includes('lid')||ART.parts.includes('cap'))&&AIMG.top&&!fitOK(AIMG.top,S0.top))o.push('top');return o;}
+ if(ART.parts.includes('label')&&AIMG.wall){if(!sideOK('wall',S0.wall))o.push('wall');if(AIMG.side&&!sideOK('side',S0.side))o.push('side');if(AIMG.bottom&&!sideOK('bottom',S0.bottom))o.push('bottom');}
+ if((ART.parts.includes('lid')||ART.parts.includes('cap'))&&AIMG.top&&!sideOK('top',S0.top))o.push('top');return o;}
 const FITN={wall:'лицевая стенка',side:'боковые стенки',top:'крышка',bottom:'дно'};
 let fitBusy=false,fitArm=false;
 async function refit(){const kinds=misfit();if(!kinds.length||fitBusy)return;fitBusy=true;
- const S0=surf(),sz={wall:sizeFor(S0.wall),side:sizeFor(S0.side),top:sizeFor(S0.top),bottom:sizeFor(S0.bottom)};
+ const S0=surf(),sz={wall:reqSize(S0.wall),side:reqSize(S0.side),top:reqSize(S0.top),bottom:reqSize(S0.bottom)};
  const edits=[...(ART.edits||[]),'формат: '+kinds.map(k=>FITN[k]+' '+ratioTxt(sz[k])).join(', ')].slice(-12),nk=keyOf({...ART,edits});let done=await idb.get(nk);
  const t0=Date.now(),tick=setInterval(()=>{aSt(`Подгоняю картинки под новые размеры (${kinds.map(k=>FITN[k]).join(', ')}) … ${Math.round((Date.now()-t0)/1000)} с`);fitNote(`Подгоняю картинки под размеры… ${Math.round((Date.now()-t0)/1000)} с`);},1000);
  try{let store=done,cost=0,model='';
   // вторая половина сравнения с тем же дизайном ждёт первую и берёт готовое, чтобы не платить дважды
+  if(!store&&EMBED==='B'){await new Promise(r=>setTimeout(r,1500));store=await idb.get(nk);if(store)done=store;}
   if(!store){const busy=await idb.get(nk+'#busy');if(busy&&Date.now()-busy<300000){for(let i=0;i<100&&!store;i++){await new Promise(r=>setTimeout(r,3000));store=await idb.get(nk);if(!await idb.get(nk+'#busy'))break;}store=store||await idb.get(nk);done=store;}}
-  if(!store){await idb.set(nk+'#busy',Date.now());try{const c=(await idb.get(keyOf(ART)))||(await idb.get('art:last')||{}).store||{};store={...c};const res=[];
+  if(!store){await idb.set(nk+'#busy',Date.now());try{const c=(await idb.get(keyOf(ART)))||(await idb.get('art:last')||{}).store||{};store={...c,req:{...(c.req||{})}};for(const k of kinds)store.req[k]=sz[k];const res=[];
    if(kinds.includes('wall')&&c.wall){const r=await editImage(c.wall,refitPrompt(sz.wall,false),ART.q,sz.wall,true);store.wall=r.blob;res.push(r);}
    const jobs=[];
    if(kinds.includes('side')&&c.side)jobs.push(editImage(c.side,refitPrompt(sz.side,false),ART.q,sz.side,true).then(r=>{store.side=r.blob;res.push(r);}));
