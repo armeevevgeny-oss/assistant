@@ -515,6 +515,8 @@ function fileButtons(box){
    add('Скачать .xlsx',async b=>{try{await lib(XLSX_URL);const rows=txt.trim().split(/\r?\n/).map(r=>r.split(';'));const ws=XLSX.utils.aoa_to_sheet(rows.map(r=>r.map(v=>{const n=Number(v.replace(',','.').replace(/\s/g,''));return v!==''&&isFinite(n)?n:v;})));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Лист1');XLSX.writeFile(wb,`tablica-${stamp()}.xlsx`);}catch(e){b.textContent='Ошибка: '+e.message;}});}
   if(lang==='pack'){try{const u=packUrl(JSON.parse(txt));if(u)add(u.startsWith('compare.html')?'Открыть сравнение':'Открыть макет в 3D',()=>{location.href=packOpen(u);});if(bar.lastChild)bar.lastChild.className='pri';}catch{}}
   if(lang==='slides')add('Собрать презентацию (.pptx)',async b=>{try{const p=await makePptx(txt);await p.writeFile({fileName:`prezentaciya-${stamp()}.pptx`});}catch(e){b.textContent='Ошибка: '+e.message;}});
+  // служебные данные (макет 3D, презентация) в ленте не показываем — только кнопка
+  if(lang==='pack'||lang==='slides'){const pre=code.parentElement;if(bar.children.length)pre.replaceWith(bar);else{const n=document.createElement('p');n.className='meta';n.textContent=lang==='pack'?'Макет не собран: не хватает размеров.':'Презентация не собрана.';pre.replaceWith(n);}return;}
   const pre=code.parentElement,box=document.createElement('div');box.className='code';const h=document.createElement('div');h.className='code-h';
   h.innerHTML='<span>'+esc({ics:'Событие календаря',csv:'Таблица',slides:'Презентация',pack:'Макет упаковки · размеры'}[lang]||lang||'Текст')+'</span>';h.append(cpyBtn(()=>txt));
   pre.before(box);box.append(h,pre);if(bar.children.length)box.before(bar);});
